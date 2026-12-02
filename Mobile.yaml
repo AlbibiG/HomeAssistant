@@ -9,6 +9,7 @@ views:
   - !include mobile/views/scale.yaml
   - !include mobile/views/guest.yaml
   - !include mobile/views/calendar.yaml
+  - !include mobile/views/system.yaml
   - !include mobile/views/lights.yaml
   - !include mobile/views/climate.yaml
   - !include mobile/views/rocky.yaml

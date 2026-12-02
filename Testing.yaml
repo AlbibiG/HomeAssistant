@@ -9,6 +9,7 @@ views:
   - !include testing/views/scale.yaml
   - !include testing/views/guest.yaml
   - !include testing/views/calendar.yaml
+  - !include testing/views/system.yaml
   - !include testing/views/lights.yaml
   - !include testing/views/climate.yaml
   - !include testing/views/rocky.yaml
