@@ -145,25 +145,6 @@ cards:
 
           - type: custom:mini-graph-card
             entities:
-              - entity: sensor.living_room_modem_current_consumption
-                name: Modem
-            name: Modem
-            icon: mdi:network
-            show:
-              icon: true
-              name: true
-              state: true
-              graph: line
-              fill: fade
-              points: false
-            color_thresholds:
-              - value: 0
-                color: '#f1c40f'
-            hours_to_show: 24
-            points_per_hour: 20
-
-          - type: custom:mini-graph-card
-            entities:
               - entity: sensor.wine_fridge_outlet_current_consumption
                 name: Wine Fridge
             name: Wine Fridge
@@ -279,8 +260,8 @@ cards:
           - type: custom:mini-graph-card
             entities:
               - entity: sensor.dumbo_grow_light_outlet_current_consumption
-                name: Dumbo
-            name: Dumbo
+                name: Sully
+            name: Sully
             icon: mdi:wall-sconce-round
             show:
               icon: true

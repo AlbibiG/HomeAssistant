@@ -279,8 +279,8 @@ cards:
           - type: custom:mini-graph-card
             entities:
               - entity: sensor.dumbo_grow_light_outlet_current_consumption
-                name: Dumbo
-            name: Dumbo
+                name: Sully
+            name: Sully
             icon: mdi:wall-sconce-round
             show:
               icon: true
