@@ -19,11 +19,12 @@ card_mod:
       content: "";
       position: absolute;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(25, 25, 25, 0.5) !important;
-      backdrop-filter: blur(15px) !important;
-      border-radius: 40px !important;
-      border: 1px solid rgba(255, 255, 255, 0.15) !important;
-      box-shadow: 0px 10px 30px rgba(0,0,0,0.6) !important;
+      background: rgba(20, 20, 20, 0.45) !important;
+      backdrop-filter: blur(18px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+      border-radius: 24px !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35) !important;
       
       /* The Mask only applies to this background layer */
       -webkit-mask-image: radial-gradient(circle at 12% 50%, transparent 44px, black 45px);
@@ -43,13 +44,15 @@ card:
       styles:
         card:
           - border: 1px solid !important;
-          - border-color: rgba(255,255,255,.15) !important;
-          - background: rgba(25,25,25,.5) !important;
+          - border-color: rgba(255, 255, 255, 0.16) !important;
+          - background: rgba(20, 20, 20, 0.45) !important;
+          - box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35) !important;
           - border-radius: 50% !important;
           - width: 80px !important;
           - height: 80px !important;
           - margin-top: -6.25% !important;
-          - backdrop-filter: blur(15px) !important;
+          - backdrop-filter: blur(18px) saturate(140%) !important;
+          - -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
         icon:
           - width: 40px
         grid:
