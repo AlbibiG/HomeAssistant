@@ -1,0 +1,11 @@
+type: custom:bubble-card
+card_type: pop-up
+hash: '#media_popup'
+name: "Media Details"
+popup_style: classic
+icon: mdi:information-outline
+bg_blur: true
+# iPad portrait is above Bubble Card's 768px desktop breakpoint; fill the width
+width_desktop: 92%
+cards:
+  - !include media_details.yaml

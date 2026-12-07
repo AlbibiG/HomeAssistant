@@ -1,0 +1,566 @@
+title: Power
+path: power
+# iPad layout (layout-card grid). Portrait: one centered column, max 900px,
+# areas stacked header > left > right > footer. Landscape: Current Power Usage
+# on the left, UPS + Historical Power on the right. The return button has no
+# area: it overlays the page.
+type: custom:grid-layout
+layout:
+  padding: 8px 12px 0px 12px
+  grid-gap: 0px 16px
+  place-content: start center
+  grid-template-columns: minmax(0, 900px)
+  grid-template-areas: |
+    "header"
+    "left"
+    "right"
+    "footer"
+  mediaquery:
+    "(orientation: landscape)":
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-areas: |
+        "header header"
+        "left right"
+        "footer footer"
+cards:
+  - !include ../return_button.yaml
+  - type: vertical-stack
+    view_layout:
+      grid-area: header
+    cards:
+    - type: custom:button-card
+      name: Power Usage
+      styles:
+        card:
+          - background: none
+          - border: none
+          - box-shadow: none
+          - padding: 0px 0px 0px 5%
+          - text-align: left
+        name:
+          - justify-self: start
+          - font-size: 28px
+          - font-weight: 700
+          - color: white
+        label:
+          - justify-self: start
+          - font-size: 14px
+          - color: rgba(255, 255, 255, 0.5)
+    - type: custom:mushroom-chips-card
+      alignment: center
+      chips:
+      - type: template
+        icon: mdi:lightning-bolt
+        content: >-
+          Today | {{ (states('sensor.power_total_daily') | float(0)) | round(1) }} kWh
+        icon_color: yellow
+      - type: template
+        icon: mdi:lightning-bolt
+        content: >-
+          This Month | {{ (states('sensor.power_total_monthly') | float(0)) | round(1) }} kWh
+        icon_color: yellow
+      
+  # ───────────── Left: current power usage ─────────────
+  - type: vertical-stack
+    view_layout:
+      grid-area: left
+    cards:
+    - type: custom:bubble-card
+      card_type: separator
+      name: Current Power Usage
+      icon: mdi:home-lightning-bolt
+      styles: |
+        .bubble-line { 
+          background-color: grey !important; 
+          height: 5px !important; 
+        }
+    - type: custom:power-flow-card-plus
+      entities:
+        home:
+          entity: sensor.power_total_current
+          color_icon: solar
+        fossil_fuel_percentage:
+          entity: sensor.electricity_maps_grid_fossil_fuel_percentage
+          icon: mdi:leaf
+          color_icon: true
+          display_zero: true
+          name: Low Carbon
+          state_type: power
+        grid:
+          icon: mdi:transmission-tower
+          name: PSEG
+          entity: sensor.power_total_current
+          display_state: one_way
+      watt_threshold: 10000
+    - type: grid
+      cards:
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_server_current_consumption
+              name: Server
+          name: Server
+          icon: mdi:server
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#3498db'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_ethernet_switch_current_consumption
+              name: Ethernet Switch
+          name: Ethernet Switch
+          icon: mdi:switch
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#2ecc71'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_living_tv_current_consumption
+              name: Living TV
+          name: Living TV
+          icon: mdi:television
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#e74c3c'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_behind_tv_strip_current_consumption
+              name: Behind TV Strip
+          name: Behind TV Strip
+          icon: mdi:led-strip-variant
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#9b59b6'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.wine_fridge_outlet_current_consumption
+              name: Wine Fridge
+          name: Wine Fridge
+          icon: mdi:fridge-industrial
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#1abc9c'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.refrigerator_outlet_power
+              name: Refrigerator
+          name: Refrigerator
+          icon: mdi:fridge
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#e67e22'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.box_fan_with_filter_current_consumption
+              name: Box Fan with Filter
+          name: Box Fan with Filter
+          icon: mdi:air-purifier
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#34495e'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.coffee_stand_outlet_current_consumption
+              name: Coffee Stand
+          name: Coffee Stand
+          icon: mdi:coffee
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#d35400'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.computer_desk_outlet_current_consumption
+              name: Computer Desk
+          name: Computer Desk
+          icon: mdi:desktop-classic
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#16a085'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.dehumidifier_outlet_current_consumption
+              name: Dehumidifier
+          name: Dehumidifier
+          icon: mdi:air-humidifier
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#2980b9'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.dumbo_grow_light_outlet_current_consumption
+              name: Sully
+          name: Sully
+          icon: mdi:wall-sconce-round
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#27ae60'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_rocky_outlet_current_consumption
+              name: Rocky
+          name: Rocky
+          icon: mdi:robot-vacuum
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#8e44ad'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.terrarium_outlet_current_consumption
+              name: Terrarium
+          name: Terrarium
+          icon: mdi:wall-sconce-round
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#c0392b'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.bass_shaker_amp_outlet_power
+              name: Bass Shaker
+          name: Bass Shaker
+          icon: mdi:amplifier
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#b200ed'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_avr_current_consumption
+              name: AVR
+          name: AVR
+          icon: mdi:audio-video
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#b200ed'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_bottom_tv_strip_current_consumption
+              name: Bottom TV Strip
+          name: Bottom TV Strip
+          icon: mdi:led-strip-variant
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#b200ed'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_light_bars_current_consumption
+              name: Light Bars
+          name: Light Bars
+          icon: mdi:led-strip
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#b200ed'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.living_room_nintendo_switch_current_consumption
+              name: Nintendo Switch
+          name: Nintendo Switch
+          icon: mdi:nintendo-switch
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#b200ed'
+          hours_to_show: 24
+          points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.tile_lights_current_consumption
+              name: Tile Lights
+          name: Tile Lights
+          icon: mdi:led-strip
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#b200ed'
+          hours_to_show: 24
+          points_per_hour: 20
+      columns: 2
+      square: false
+
+  # ───────────── Right: UPS + historical power ─────────────
+  - type: vertical-stack
+    view_layout:
+      grid-area: right
+    cards:
+    - type: vertical-stack
+      cards:
+      - type: custom:bubble-card
+        card_type: separator
+        name: UPS
+        icon: mdi:battery-charging-high
+        styles: |
+          .bubble-line {
+            background-color: grey !important;
+            height: 5px !important;
+          }
+      - type: custom:mushroom-entity-card
+        entity: sensor.ups_status
+        name: Status
+        icon: mdi:power-plug-battery
+        icon_color: green
+      - type: custom:mushroom-entity-card
+        entity: sensor.server_self_test_result
+        name: Self Test
+        icon: mdi:clipboard-check-outline
+        icon_color: blue
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: custom:mushroom-entity-card
+            entity: sensor.ups_load
+            name: Load
+            icon: mdi:gauge
+            icon_color: orange
+          - type: custom:mushroom-entity-card
+            entity: sensor.ups_battery_charge
+            name: Battery Charge
+            icon_color: green
+      - type: grid
+        columns: 3
+        square: false
+        cards:
+          - type: custom:mushroom-entity-card
+            entity: sensor.ups_input_voltage
+            name: Input
+            icon: mdi:flash-triangle
+            icon_color: yellow
+            layout: vertical
+          - type: custom:mushroom-entity-card
+            entity: sensor.ups_output_voltage
+            name: Output
+            icon: mdi:flash
+            icon_color: yellow
+            layout: vertical
+          - type: custom:mushroom-entity-card
+            entity: sensor.server_battery_voltage
+            name: Battery
+            icon: mdi:car-battery
+            icon_color: green
+            layout: vertical
+      - type: custom:mini-graph-card
+        entities:
+          - entity: sensor.ups_battery_charge
+            name: Battery Charge
+        name: Battery Charge
+        icon: mdi:battery
+        show:
+          icon: true
+          name: true
+          state: true
+          graph: line
+          fill: fade
+          points: false
+        color_thresholds:
+          - value: 0
+            color: '#e74c3c'
+          - value: 30
+            color: '#f39c12'
+          - value: 60
+            color: '#2ecc71'
+        lower_bound: 0
+        upper_bound: 100
+        hours_to_show: 24
+        points_per_hour: 20
+
+    - type: custom:bubble-card
+      card_type: separator
+      name: Historical Power
+      icon: mdi:lightning-bolt
+      styles: |
+        .bubble-line { 
+          background-color: grey !important; 
+          height: 5px !important; 
+        }
+    - type: energy-date-selection
+    - type: energy-sources-table
+    - type: energy-devices-graph
+    - type: energy-devices-detail-graph
+
+  - type: custom:button-card
+    view_layout:
+      grid-area: footer
+    color_type: blank-card
+    styles:
+      card:
+        - height: 100px

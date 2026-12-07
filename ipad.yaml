@@ -1,0 +1,18 @@
+button_card_templates: !include ipad/templates.yaml
+
+kiosk_mode:
+  hide_header: true
+  #hide_sidebar: '[[[ !user_is_admin ]]]'
+views:
+  - !include ipad/views/home.yaml
+  - !include ipad/views/power.yaml
+  - !include ipad/views/scale.yaml
+  - !include ipad/views/guest.yaml
+  - !include ipad/views/calendar.yaml
+  - !include ipad/views/system.yaml
+  - !include ipad/views/lights.yaml
+  - !include ipad/views/climate.yaml
+  - !include ipad/views/rocky.yaml
+  - !include ipad/views/remote.yaml
+  - !include ipad/views/media_lists.yaml
+  - !include ipad/views/media_search_results.yaml

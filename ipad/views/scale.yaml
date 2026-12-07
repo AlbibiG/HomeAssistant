@@ -1,0 +1,209 @@
+title: Bathroom Scale
+path: scale
+# iPad layout (layout-card grid), styled like the other views: section
+# separators, colour-coded chips, and graph cards with an icon / value header.
+# Portrait: one centered column, max 900px. Landscape: Weight on the left,
+# Body Fat and BMI on the right. The return button overlays the page.
+# Charts use long-term statistics (30 days), which outlive the recorder's
+# 10-day history that mini-graph-card would be limited to.
+type: custom:grid-layout
+layout:
+  padding: 8px 12px 0px 12px
+  grid-gap: 0px 16px
+  place-content: start center
+  grid-template-columns: minmax(0, 900px)
+  grid-template-areas: |
+    "header"
+    "left"
+    "right"
+    "footer"
+  mediaquery:
+    "(orientation: landscape)":
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-areas: |
+        "header header"
+        "left right"
+        "footer footer"
+cards:
+  - !include ../return_button.yaml
+  - type: vertical-stack
+    view_layout:
+      grid-area: header
+    cards:
+    - type: custom:button-card
+      name: Bathroom Scale
+      styles:
+        card:
+          - background: none
+          - border: none
+          - box-shadow: none
+          - padding: 0px 0px 0px 5%
+          - text-align: left
+        name:
+          - justify-self: start
+          - font-size: 28px
+          - font-weight: 700
+          - color: white
+    - type: custom:mushroom-chips-card
+      alignment: center
+      chips:
+        - type: template
+          tap_action:
+            action: none
+          icon: mdi:clock-outline
+          icon_color: grey
+          content: >-
+            {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_weight' %}
+            {{ 'Last weighed | ' ~ relative_time(states[e].last_changed) ~ ' ago' if states[e] else 'No data' }}
+        - type: template
+          tap_action:
+            action: none
+          icon: mdi:weight-pound
+          icon_color: primary
+          content: >-
+            {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_weight' %}
+            {{ 'Weight | ' ~ (states(e) | float(0) | round(1)) ~ ' lbs' if has_value(e) else 'No data' }}
+        - type: template
+          tap_action:
+            action: none
+          icon: mdi:percent
+          icon_color: accent
+          content: >-
+            {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_body_fat_percentage' %}
+            {{ 'Body Fat | ' ~ (states(e) | float(0) | round(1)) ~ '%' if has_value(e) else 'No data' }}
+    - type: custom:bubble-card
+      card_type: separator
+      name: User
+      icon: mdi:account
+      styles: |
+        .bubble-line {
+          background-color: grey !important;
+          height: 5px !important;
+        }
+      sub_button:
+        - entity: input_select.scale_users
+          show_state: true
+          show_background: false
+          show_icon: false
+
+  # ───────────── Left: weight ─────────────
+  - type: vertical-stack
+    view_layout:
+      grid-area: left
+    cards:
+      - type: custom:bubble-card
+        card_type: separator
+        name: Weight
+        icon: mdi:scale-bathroom
+        styles: |
+          .bubble-line {
+            background-color: grey !important;
+            height: 5px !important;
+          }
+      - type: custom:config-template-card
+        entities:
+          - input_select.scale_users
+        variables:
+          USER: states['input_select.scale_users'].state.toLowerCase()
+        card:
+          type: custom:vertical-stack-in-card
+          cards:
+            - type: custom:mushroom-template-card
+              icon: mdi:weight-pound
+              icon_color: primary
+              primary: Weight
+              secondary: >-
+                {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_weight' %}
+                {{ (states(e) | float(0) | round(1)) ~ ' lbs' if has_value(e) else 'No data' }}
+              tap_action:
+                action: none
+            - type: statistics-graph
+              entities:
+                - entity: ${"sensor.smart_scale_" + USER + "_s_weight"}
+                  name: Weight
+              stat_types:
+                - mean
+              days_to_show: 30
+              chart_type: line
+              hide_legend: true
+              tap_action:
+                action: none
+
+  # ───────────── Right: body composition ─────────────
+  - type: vertical-stack
+    view_layout:
+      grid-area: right
+    cards:
+      - type: custom:bubble-card
+        card_type: separator
+        name: Body Composition
+        icon: mdi:human
+        styles: |
+          .bubble-line {
+            background-color: grey !important;
+            height: 5px !important;
+          }
+      - type: custom:config-template-card
+        entities:
+          - input_select.scale_users
+        variables:
+          USER: states['input_select.scale_users'].state.toLowerCase()
+        card:
+          type: custom:vertical-stack-in-card
+          cards:
+            - type: custom:mushroom-template-card
+              icon: mdi:percent
+              icon_color: accent
+              primary: Body Fat
+              secondary: >-
+                {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_body_fat_percentage' %}
+                {{ (states(e) | float(0) | round(1)) ~ '%' if has_value(e) else 'No data' }}
+              tap_action:
+                action: none
+            - type: statistics-graph
+              entities:
+                - entity: ${"sensor.smart_scale_" + USER + "_s_body_fat_percentage"}
+                  name: Body Fat
+              stat_types:
+                - mean
+              days_to_show: 30
+              chart_type: line
+              hide_legend: true
+              tap_action:
+                action: none
+      - type: custom:config-template-card
+        entities:
+          - input_select.scale_users
+        variables:
+          USER: states['input_select.scale_users'].state.toLowerCase()
+        card:
+          type: custom:vertical-stack-in-card
+          cards:
+            - type: custom:mushroom-template-card
+              icon: mdi:human-male-height
+              icon_color: green
+              primary: BMI
+              secondary: >-
+                {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_body_mass_index' %}
+                {{ states(e) | float(0) | round(1) if has_value(e) else 'No data' }}
+              tap_action:
+                action: none
+            - type: statistics-graph
+              entities:
+                - entity: ${"sensor.smart_scale_" + USER + "_s_body_mass_index"}
+                  name: BMI
+              stat_types:
+                - mean
+              days_to_show: 30
+              chart_type: line
+              hide_legend: true
+              tap_action:
+                action: none
+
+  - type: custom:button-card
+    view_layout:
+      grid-area: footer
+    color_type: blank-card
+    styles:
+      card:
+        - height: 100px

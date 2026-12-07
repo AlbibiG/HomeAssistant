@@ -171,22 +171,14 @@ cards:
         {# 2. Append TV Seasons Button (if TV) #}
         {% if is_tv %}
           {% set button_card = {
-            'type': 'custom:bubble-card',
-            'card_type': 'button',
+            'type': 'custom:button-card',
+            'template': 'popup_action',
             'name': 'View Seasons & Episodes',
-            'entity': 'input_text.selected_tmdb_result',
             'icon': 'mdi:format-list-bulleted',
             'tap_action': {
               'action': 'navigate',
               'navigation_path': '#seasons_popup'
-            },
-            'button_action': {
-              'tap_action': {
-                'action': 'navigate',
-                'navigation_path': '#seasons_popup'
-              }
-            },
-            'styles': '.bubble-button-card-container { background-color: var(--secondary-background-color) !important; border-radius: 12px !important; }'
+            }
           } %}
           {% set ns.cards = ns.cards + [button_card] %}
         {% endif %}
@@ -195,27 +187,12 @@ cards:
         {% if is_movie %}
           {% set send_card = {
             'type': 'custom:button-card',
+            'template': 'popup_action_primary',
             'name': 'Send to Kodi',
             'icon': 'mdi:play',
             'tap_action': {
               'action': 'call-service',
               'service': 'script.play_media_in_kodi_fenlight'
-            },
-            'styles': {
-              'card': [
-                {'background-color': 'var(--secondary-background-color)'},
-                {'border-radius': '8px'},
-                {'padding': '6px 12px'},
-                {'height': '80px'}
-              ],
-              'icon': [
-                {'width': '40px'}
-              ],
-              'name': [
-                {'font-size': '13px'},
-                {'justify-self': 'center'},
-                {'padding-left': '8px'}
-              ]
             }
           } %}
           {% set ns.cards = ns.cards + [send_card] %}
@@ -230,6 +207,7 @@ cards:
           {% endfor %}
           {% set queue_card = {
             'type': 'custom:button-card',
+            'template': 'popup_action',
             'name': 'Remove from Queue' if queue_match.in_queue else 'Add to Queue',
             'icon': 'mdi:playlist-remove' if queue_match.in_queue else 'mdi:playlist-plus',
             'tap_action': {
@@ -241,25 +219,9 @@ cards:
                 'media_id': target_media,
                 'queue_id': queue_match.queue_id
               }
-            },
-            'styles': {
-              'card': [
-                {'background-color': 'var(--secondary-background-color)'},
-                {'border-radius': '8px'},
-                {'padding': '6px 12px'},
-                {'height': '80px'}
-              ],
-              'icon': [
-                {'width': '40px'}
-              ],
-              'name': [
-                {'font-size': '13px'},
-                {'justify-self': 'center'},
-                {'padding-left': '8px'}
-              ]
             }
           } %}
-          {% set ns.cards = ns.cards + [queue_card] %}
+          {# queue_card is added below, side by side with Mark as Watched #}
         {% endif %}
 
         {% if is_tv %}
@@ -269,6 +231,7 @@ cards:
         {% endif %}
         {% set watch_toggle_card = {
           'type': 'custom:button-card',
+          'template': 'popup_action',
           'name': 'Mark as Unwatched' if fully_watched else 'Mark as Watched',
           'icon': 'mdi:eye-off' if fully_watched else 'mdi:eye-check',
           'tap_action': {
@@ -284,25 +247,19 @@ cards:
               'played_at': '[[[ const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); ]]]',
               'played_utc_offset': '[[[ const m = -new Date().getTimezoneOffset(), a = Math.abs(m), p = n => String(n).padStart(2, "0"); return (m < 0 ? "-" : "+") + p(Math.floor(a / 60)) + ":" + p(a % 60); ]]]'
             }
-          },
-          'styles': {
-            'card': [
-              {'background-color': 'var(--secondary-background-color)'},
-              {'border-radius': '8px'},
-              {'padding': '6px 12px'},
-              {'height': '80px'}
-            ],
-            'icon': [
-              {'width': '40px'}
-            ],
-            'name': [
-              {'font-size': '13px'},
-              {'justify-self': 'center'},
-              {'padding-left': '8px'}
-            ]
           }
         } %}
-        {% set ns.cards = ns.cards + [watch_toggle_card] %}
+        {# Movies: Add to Queue + Mark as Watched side by side. Shows: full width. #}
+        {% if is_movie %}
+          {% set ns.cards = ns.cards + [{
+            'type': 'grid',
+            'columns': 2,
+            'square': false,
+            'cards': [queue_card, watch_toggle_card]
+          }] %}
+        {% else %}
+          {% set ns.cards = ns.cards + [watch_toggle_card] %}
+        {% endif %}
 
         {% if kodi_dict %}
           {% set list_separator = {
@@ -310,6 +267,7 @@ cards:
             'card_type': 'separator',
             'name': 'Personal Lists',
             'icon': 'mdi:playlist-check',
+            'styles': '.bubble-line { background-color: grey !important; height: 5px !important; }',
             'sub_button': [
               {
                 'entity': 'input_select.kodi_profile',
@@ -327,21 +285,9 @@ cards:
             
             {% set card = {
               'type': 'custom:button-card',
+              'template': 'popup_list_row',
               'name': list_name,
-              'label': ('Remove from ' ~ list_name) if in_list else ('Add to ' ~ list_name),
-              'show_label': true,
-              'show_name': false,
-              'color_type': 'card',
-              'styles': {
-                'card': [
-                  {'background-color': '#2b2b2b' if in_list else '#1e1e1e'},
-                  {'padding': '12px'}
-                ],
-                'label': [
-                  {'font-weight': 'bold'},
-                  {'color': '#ff5252' if in_list else '#4caf50'}
-                ]
-              },
+              'variables': {'in_list': in_list},
               'tap_action': {
                 'action': 'call-service',
                 'service': 'script.add_or_remove_from_list',

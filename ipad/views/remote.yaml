@@ -1,0 +1,116 @@
+title: Remote
+path: remote
+# iPad layout (layout-card grid). Portrait: one centered column, max 900px.
+# Landscape: full width; each remote splits itself into pad | now playing.
+type: custom:grid-layout
+layout:
+  padding: 8px 12px 0px 12px
+  grid-gap: 0px
+  place-content: start center
+  grid-template-columns: minmax(0, 900px)
+  mediaquery:
+    "(orientation: landscape)":
+      grid-template-columns: minmax(0, 1fr)
+cards:
+  - !include ../media_navbar.yaml
+  - type: vertical-stack
+    cards:
+    - type: custom:button-card
+      name: Remote
+      styles:
+        card:
+          - background: none
+          - border: none
+          - box-shadow: none
+          - padding: 0px 0px 0px 5%
+          - text-align: left
+        name:
+          - justify-self: start
+          - font-size: 28px
+          - font-weight: 700
+          - color: white
+        label:
+          - justify-self: start
+          - font-size: 14px
+          - color: rgba(255, 255, 255, 0.5)
+    - type: custom:bubble-card
+      card_type: separator
+      name: Device
+      icon: mdi:remote
+      sub_button:
+        - entity: input_select.remote_control
+          show_state: true
+          show_background: false
+          show_icon: false
+    # Kodi: stacked remote in portrait, two-panel remote in landscape.
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.remote_control
+          state: "Kodi"
+        - condition: screen
+          media_query: "(orientation: portrait)"
+      card: !include remotes/kodi.yaml
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.remote_control
+          state: "Kodi"
+        - condition: screen
+          media_query: "(orientation: landscape)"
+      card: !include remotes/kodi_landscape.yaml
+    # Living TV / Bedroom TV: stacked remote in portrait, two-panel remote in landscape.
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.remote_control
+          state: "Living TV"
+        - condition: screen
+          media_query: "(orientation: portrait)"
+      card: !include remotes/living_room.yaml
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.remote_control
+          state: "Living TV"
+        - condition: screen
+          media_query: "(orientation: landscape)"
+      card: !include remotes/living_room_landscape.yaml
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.remote_control
+          state: "Bedroom TV"
+        - condition: screen
+          media_query: "(orientation: portrait)"
+      card: !include remotes/bedroom_tv.yaml
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.remote_control
+          state: "Bedroom TV"
+        - condition: screen
+          media_query: "(orientation: landscape)"
+      card: !include remotes/bedroom_tv_landscape.yaml
+    # Spotify: stacked remote in portrait, two-panel remote in landscape.
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.remote_control
+          state: "Spotify"
+        - condition: screen
+          media_query: "(orientation: portrait)"
+      card: !include remotes/spotify.yaml
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.remote_control
+          state: "Spotify"
+        - condition: screen
+          media_query: "(orientation: landscape)"
+      card: !include remotes/spotify_landscape.yaml
+    - type: custom:button-card
+      color_type: blank-card
+      styles:
+        card:
+          - height: 100px

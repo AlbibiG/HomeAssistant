@@ -1,0 +1,997 @@
+title: System
+path: system
+# iPad layout (layout-card grid). Portrait: one centered column, max 900px,
+# areas stacked header > left > right > footer. Landscape: host / storage /
+# Home Assistant graphs on the left, Proxmox nodes and admin controls on the
+# right. The return button has no area: it overlays the page.
+type: custom:grid-layout
+layout:
+  padding: 8px 12px 0px 12px
+  grid-gap: 0px 16px
+  place-content: start center
+  grid-template-columns: minmax(0, 900px)
+  grid-template-areas: |
+    "header"
+    "left"
+    "right"
+    "footer"
+  mediaquery:
+    "(orientation: landscape)":
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-areas: |
+        "header header"
+        "left right"
+        "footer footer"
+cards:
+  - !include ../return_button.yaml
+  - type: vertical-stack
+    view_layout:
+      grid-area: header
+    cards:
+    - type: custom:button-card
+      name: System Info
+      styles:
+        card:
+          - background: none
+          - border: none
+          - box-shadow: none
+          - padding: 0px 0px 0px 5%
+          - text-align: left
+        name:
+          - justify-self: start
+          - font-size: 28px
+          - font-weight: 700
+          - color: white
+    - type: custom:mushroom-chips-card
+      alignment: center
+      chips:
+      - type: template
+        tap_action:
+          action: none
+        icon: mdi:server
+        icon_color: >-
+          {{ 'green' if is_state('binary_sensor.proxmox_status', 'on') else 'red' }}
+        content: >-
+          Proxmox | {{ 'Online' if is_state('binary_sensor.proxmox_status', 'on') else 'Offline' }}
+      - type: template
+        tap_action:
+          action: none
+        icon: mdi:clock-outline
+        icon_color: blue
+        content: >-
+          {% set up = as_datetime(states('sensor.192_168_1_24_uptime'), none) %}
+          Up {{ relative_time(up) if up else 'unknown' }}
+      - type: template
+        tap_action:
+          action: none
+        icon: mdi:cube-outline
+        icon_color: orange
+        content: >-
+          {% set guests = ['haos_16_2','vpn','db_api','claude','nginx_proxy','cloudflare_ddns','kokoro','pihole','database'] %}
+          {% set ns = namespace(n=0) %}
+          {% for g in guests %}{% if is_state('binary_sensor.' ~ g ~ '_status', 'on') %}{% set ns.n = ns.n + 1 %}{% endif %}{% endfor %}
+          {{ ns.n }}/{{ guests | count }} running
+
+  # ───────────── Left: host, storage and Home Assistant metrics ─────────────
+  - type: vertical-stack
+    view_layout:
+      grid-area: left
+    cards:
+    - type: custom:bubble-card
+      card_type: separator
+      name: Proxmox Host
+      icon: mdi:server
+      styles: |
+        .bubble-line {
+          background-color: grey !important;
+          height: 5px !important;
+        }
+    - type: grid
+      columns: 2
+      square: false
+      cards:
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.192_168_1_24_cpu_usage
+          name: CPU Usage
+          icon: mdi:cpu-64-bit
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#2ecc71'
+            - value: 60
+              color: '#f39c12'
+            - value: 85
+              color: '#e74c3c'
+          hours_to_show: 24
+          points_per_hour: 12
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.192_168_1_24_package_id_0_temperature
+          name: CPU Temp
+          icon: mdi:thermometer
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#2ecc71'
+            - value: 60
+              color: '#f39c12'
+            - value: 80
+              color: '#e74c3c'
+          hours_to_show: 24
+          points_per_hour: 12
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.192_168_1_24_memory_usage
+          name: RAM Usage
+          icon: mdi:memory
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#2ecc71'
+            - value: 60
+              color: '#f39c12'
+            - value: 85
+              color: '#e74c3c'
+          hours_to_show: 24
+          points_per_hour: 12
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.192_168_1_24_disk_usage
+          name: Disk Usage
+          icon: mdi:harddisk
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#2ecc71'
+            - value: 60
+              color: '#f39c12'
+            - value: 85
+              color: '#e74c3c'
+          hours_to_show: 24
+          points_per_hour: 12
+    - type: custom:mushroom-chips-card
+      alignment: center
+      chips:
+      - type: template
+        tap_action:
+          action: none
+        icon: mdi:memory
+        icon_color: purple
+        content: >-
+          RAM | {{ (states('sensor.192_168_1_24_memory_use') | float(0) / 1024) | round(1) }} GiB used
+      - type: template
+        tap_action:
+          action: none
+        icon: mdi:harddisk
+        icon_color: purple
+        content: >-
+          Disk | {{ states('sensor.192_168_1_24_disk_used') | float(0) | round(0) }} / {{ states('sensor.192_168_1_24_disk_size') | float(0) | round(0) }} GiB
+      - type: template
+        tap_action:
+          action: none
+        icon: mdi:chip
+        icon_color: purple
+        content: >-
+          GPU | {{ states('sensor.192_168_1_24_alderlake_s_gt1_gpu_intel0_processor_usage') | float(0) | round(0) }}%
+      - type: template
+        tap_action:
+          action: none
+        icon: mdi:swap-horizontal
+        icon_color: purple
+        content: >-
+          Net | ↓{{ states('sensor.192_168_1_24_vmbr0_rx') | float(0) | round(1) }} ↑{{ states('sensor.192_168_1_24_vmbr0_tx') | float(0) | round(1) }} Mbit/s
+
+    - type: custom:bubble-card
+      card_type: separator
+      name: Proxmox Storage
+      icon: mdi:database
+      styles: |
+        .bubble-line {
+          background-color: grey !important;
+          height: 5px !important;
+        }
+    - type: grid
+      columns: 2
+      square: false
+      cards:
+        - type: custom:mushroom-template-card
+          primary: Local
+          secondary: >-
+            {{ states('sensor.storage_local_storage_usage_percentage') | float(0) | round(0) }}% used
+            · {{ states('sensor.storage_local_available_storage') | float(0) | round(0) }} GiB free
+          icon: mdi:harddisk
+          icon_color: >-
+            {% set p = states('sensor.storage_local_storage_usage_percentage') | float(0) %}
+            {{ 'red' if p > 85 else 'orange' if p > 60 else 'green' }}
+          tap_action:
+            action: none
+        - type: custom:mushroom-template-card
+          primary: Local LVM
+          secondary: >-
+            {{ states('sensor.storage_local_lvm_storage_usage_percentage') | float(0) | round(0) }}% used
+            · {{ states('sensor.storage_local_lvm_available_storage') | float(0) | round(0) }} GiB free
+          icon: mdi:harddisk
+          icon_color: >-
+            {% set p = states('sensor.storage_local_lvm_storage_usage_percentage') | float(0) %}
+            {{ 'red' if p > 85 else 'orange' if p > 60 else 'green' }}
+          tap_action:
+            action: none
+
+    - type: custom:bubble-card
+      card_type: separator
+      name: Home Assistant
+      icon: mdi:home-assistant
+      styles: |
+        .bubble-line {
+          background-color: grey !important;
+          height: 5px !important;
+        }
+    - type: grid
+      columns: 2
+      square: false
+      cards:
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.system_monitor_processor_use
+          name: CPU Usage
+          icon: mdi:cpu-64-bit
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#2ecc71'
+            - value: 60
+              color: '#f39c12'
+            - value: 85
+              color: '#e74c3c'
+          hours_to_show: 24
+          points_per_hour: 12
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.system_monitor_memory_usage
+          name: RAM Usage
+          icon: mdi:memory
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#2ecc71'
+            - value: 60
+              color: '#f39c12'
+            - value: 85
+              color: '#e74c3c'
+          hours_to_show: 24
+          points_per_hour: 12
+    - type: custom:mini-graph-card
+      entities:
+        - entity: sensor.system_monitor_disk_free
+      name: Disk Free
+      icon: mdi:harddisk
+      show:
+        icon: true
+        name: true
+        state: true
+        graph: line
+        fill: fade
+        points: false
+      color_thresholds:
+        - value: 0
+          color: '#3498db'
+      hours_to_show: 24
+      points_per_hour: 12
+
+
+  # ───────────── Right: Proxmox nodes + admin controls ─────────────
+  - type: vertical-stack
+    view_layout:
+      grid-area: right
+    cards:
+    - type: custom:bubble-card
+      card_type: separator
+      name: Proxmox Nodes
+      icon: mdi:server-network
+      styles: |
+        .bubble-line {
+          background-color: grey !important;
+          height: 5px !important;
+        }
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.proxmox_status
+      name: Proxmox (Node)
+      icon: mdi:server
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.proxmox_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.proxmox_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.haos_16_2_status
+      name: Home Assistant (VM)
+      icon: mdi:home-assistant
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.haos_16_2_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.haos_16_2_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.vpn_status
+      name: VPN (LXC)
+      icon: mdi:vpn
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.vpn_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.vpn_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.db_api_status
+      name: DB API (LXC)
+      icon: mdi:api
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.db_api_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.db_api_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.claude_status
+      name: Claude (LXC)
+      icon: mdi:robot
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.claude_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.claude_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.nginx_proxy_status
+      name: Nginx Proxy (LXC)
+      icon: mdi:web
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.nginx_proxy_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.nginx_proxy_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.cloudflare_ddns_status
+      name: Cloudflare DDNS (LXC)
+      icon: mdi:cloud
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.cloudflare_ddns_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.cloudflare_ddns_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.kokoro_status
+      name: Kokoro TTS (LXC)
+      icon: mdi:account-voice
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.kokoro_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.kokoro_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.pihole_status
+      name: Pi-hole (LXC)
+      icon: mdi:pi-hole
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.pihole_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.pihole_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.database_status
+      name: Database (LXC)
+      icon: mdi:database
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.database_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.database_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+
+
+    # Admin-only: power controls are hidden from every non-admin user.
+    - type: conditional
+      conditions:
+        - condition: user
+          users:
+            - a087d7075c334e0898f09522d3a4d059 # Albano (admin)
+      card:
+        type: vertical-stack
+        cards:
+        - type: custom:bubble-card
+          card_type: separator
+          name: Admin Controls
+          icon: mdi:shield-account
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Proxmox (Node)
+          icon: mdi:server
+          sub_button:
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.proxmox_restart
+                confirmation:
+                  title: Restart proxmox
+                  text: Are you sure you want to restart proxmox? Every VM and container on it, including Home Assistant, will go down.
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+            - icon: mdi:power
+              name: Shut down
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.proxmox_shut_down
+                confirmation:
+                  title: Shut down proxmox
+                  text: Are you sure you want to shut down proxmox? Every VM and container on it, including Home Assistant, will go down.
+                  confirm_text: Yes, shut down
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Home Assistant
+          icon: mdi:home-assistant
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.haos_16_2_start
+                confirmation:
+                  title: Start Home Assistant
+                  text: Are you sure you want to start Home Assistant?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.haos_16_2_stop
+                confirmation:
+                  title: Stop Home Assistant
+                  text: Are you sure you want to stop Home Assistant? This dashboard runs on it and will go offline.
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.haos_16_2_restart
+                confirmation:
+                  title: Restart Home Assistant
+                  text: Are you sure you want to restart Home Assistant? This dashboard runs on it and will go offline.
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: VPN
+          icon: mdi:vpn
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.vpn_start
+                confirmation:
+                  title: Start VPN
+                  text: Are you sure you want to start VPN?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.vpn_stop
+                confirmation:
+                  title: Stop VPN
+                  text: Are you sure you want to stop VPN?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.vpn_restart
+                confirmation:
+                  title: Restart VPN
+                  text: Are you sure you want to restart VPN?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: DB API
+          icon: mdi:api
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.db_api_start
+                confirmation:
+                  title: Start DB API
+                  text: Are you sure you want to start DB API?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.db_api_stop
+                confirmation:
+                  title: Stop DB API
+                  text: Are you sure you want to stop DB API?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.db_api_restart
+                confirmation:
+                  title: Restart DB API
+                  text: Are you sure you want to restart DB API?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Claude
+          icon: mdi:robot
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.claude_start
+                confirmation:
+                  title: Start Claude
+                  text: Are you sure you want to start Claude?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.claude_stop
+                confirmation:
+                  title: Stop Claude
+                  text: Are you sure you want to stop Claude?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.claude_restart
+                confirmation:
+                  title: Restart Claude
+                  text: Are you sure you want to restart Claude?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Nginx Proxy
+          icon: mdi:web
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.nginx_proxy_start
+                confirmation:
+                  title: Start Nginx Proxy
+                  text: Are you sure you want to start Nginx Proxy?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.nginx_proxy_stop
+                confirmation:
+                  title: Stop Nginx Proxy
+                  text: Are you sure you want to stop Nginx Proxy?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.nginx_proxy_restart
+                confirmation:
+                  title: Restart Nginx Proxy
+                  text: Are you sure you want to restart Nginx Proxy?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Cloudflare DDNS
+          icon: mdi:cloud
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.cloudflare_ddns_start
+                confirmation:
+                  title: Start Cloudflare DDNS
+                  text: Are you sure you want to start Cloudflare DDNS?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.cloudflare_ddns_stop
+                confirmation:
+                  title: Stop Cloudflare DDNS
+                  text: Are you sure you want to stop Cloudflare DDNS?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.cloudflare_ddns_restart
+                confirmation:
+                  title: Restart Cloudflare DDNS
+                  text: Are you sure you want to restart Cloudflare DDNS?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Kokoro TTS
+          icon: mdi:account-voice
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.kokoro_start
+                confirmation:
+                  title: Start Kokoro TTS
+                  text: Are you sure you want to start Kokoro TTS?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.kokoro_stop
+                confirmation:
+                  title: Stop Kokoro TTS
+                  text: Are you sure you want to stop Kokoro TTS?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.kokoro_restart
+                confirmation:
+                  title: Restart Kokoro TTS
+                  text: Are you sure you want to restart Kokoro TTS?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Pi-hole
+          icon: mdi:pi-hole
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.pihole_start
+                confirmation:
+                  title: Start Pi-hole
+                  text: Are you sure you want to start Pi-hole?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.pihole_stop
+                confirmation:
+                  title: Stop Pi-hole
+                  text: Are you sure you want to stop Pi-hole?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.pihole_restart
+                confirmation:
+                  title: Restart Pi-hole
+                  text: Are you sure you want to restart Pi-hole?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Database
+          icon: mdi:database
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.database_start
+                confirmation:
+                  title: Start Database
+                  text: Are you sure you want to start Database?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.database_stop
+                confirmation:
+                  title: Stop Database
+                  text: Are you sure you want to stop Database?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.database_restart
+                confirmation:
+                  title: Restart Database
+                  text: Are you sure you want to restart Database?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+
+  - type: custom:button-card
+    view_layout:
+      grid-area: footer
+    color_type: blank-card
+    styles:
+      card:
+        - height: 100px

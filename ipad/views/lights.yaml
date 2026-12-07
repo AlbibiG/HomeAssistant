@@ -1,0 +1,382 @@
+title: Lights
+path: lights
+# iPad layout (layout-card grid). Portrait: one centered column, max 900px,
+# areas stacked header > left > right > footer. Landscape: left and right
+# side by side. Nav bar and pop-ups have no area: they overlay the page.
+type: custom:grid-layout
+layout:
+  padding: 8px 12px 0px 12px
+  grid-gap: 0px 16px
+  place-content: start center
+  grid-template-columns: minmax(0, 900px)
+  grid-template-areas: |
+    "header"
+    "left"
+    "right"
+    "footer"
+  mediaquery:
+    "(orientation: landscape)":
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-areas: |
+        "header header"
+        "left right"
+        "footer footer"
+cards:
+  - !include ../navbar.yaml
+  - type: vertical-stack
+    view_layout:
+      grid-area: header
+    cards:
+    - type: custom:button-card
+      name: Lights
+      styles:
+        card:
+          - background: none
+          - border: none
+          - box-shadow: none
+          - padding: 0px 0px 0px 5%
+          - text-align: left
+        name:
+          - justify-self: start
+          - font-size: 28px
+          - font-weight: 700
+          - color: white
+        label:
+          - justify-self: start
+          - font-size: 14px
+          - color: rgba(255, 255, 255, 0.5)
+  - type: vertical-stack
+    view_layout:
+      grid-area: left
+    cards:
+    - type: custom:bubble-card
+      card_type: separator
+      name: Bedroom Lights
+      icon: mdi:floor-lamp
+      styles: |
+        .bubble-line { 
+          background-color: grey !important; 
+          height: 5px !important; 
+        } 
+    - type: custom:mushroom-light-card
+      entity: light.light_bed_lamp
+      name: Bed Lamp
+      use_light_color: true
+      show_brightness_control: true
+      collapsible_controls: false
+      tap_action:
+        action: toggle
+      double_tap_action:
+        action: more-info
+      hold_action:
+        action: perform-action
+        perform_action: input_text.set_value
+        target:
+          entity_id: input_text.ipad_selected_light
+        data:
+          value: light.light_bed_lamp
+      card_mod:
+        style: |
+          ha-card {
+            background: rgba(255, 255, 255, 0.03) !important;
+            border-radius: 12px !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          }      
+    - type: custom:bubble-card
+      card_type: separator
+      name: Living Room
+      icon: mdi:lamps
+      styles: |
+        .bubble-line { 
+          background-color: grey !important; 
+          height: 5px !important; 
+        } 
+    - type: custom:mushroom-light-card
+      entity: light.hue_and_other
+      name: All Living Lights
+      use_light_color: true
+      show_brightness_control: true
+      show_color_temp_control: true
+      show_color_control: true
+      tap_action:
+        action: toggle
+      double_tap_action:
+        action: more-info
+      hold_action:
+        action: perform-action
+        perform_action: input_text.set_value
+        target:
+          entity_id: input_text.ipad_selected_light
+        data:
+          value: light.hue_and_other
+      card_mod:
+        style: |
+          ha-card {
+            background: rgba(255, 255, 255, 0.03) !important;
+            border-radius: 12px !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          }
+    - type: custom:mushroom-light-card
+      entity: light.living_lamp
+      use_light_color: true
+      show_brightness_control: true
+      show_color_temp_control: true
+      show_color_control: true
+      tap_action:
+        action: toggle
+      double_tap_action:
+        action: more-info
+      hold_action:
+        action: perform-action
+        perform_action: input_text.set_value
+        target:
+          entity_id: input_text.ipad_selected_light
+        data:
+          value: light.living_lamp
+      card_mod:
+        style: |
+          ha-card {
+            background: rgba(255, 255, 255, 0.03) !important;
+            border-radius: 12px !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          }
+    - type: custom:mushroom-light-card
+      entity: light.hue_behind_tv_group
+      name: Behind TV
+      icon: mdi:television-ambient-light
+      use_light_color: true
+      show_brightness_control: true
+      show_color_temp_control: true
+      show_color_control: true
+      tap_action:
+        action: toggle
+      double_tap_action:
+        action: more-info
+      hold_action:
+        action: perform-action
+        perform_action: input_text.set_value
+        target:
+          entity_id: input_text.ipad_selected_light
+        data:
+          value: light.hue_behind_tv_group
+      card_mod:
+        style: |
+          ha-card {
+            background: rgba(255, 255, 255, 0.03) !important;
+            border-radius: 12px !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          }
+    - type: custom:vertical-stack-in-card
+      card_mod:
+        style: |
+          ha-card {
+              background: rgba(255, 255, 255, 0.03) !important;
+              border-radius: 12px !important;
+              border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          }
+      cards:
+        - type: custom:mushroom-light-card
+          entity: light.couch_lights
+          name: Couch Lights
+          icon: mdi:television-ambient-light
+          use_light_color: true
+          show_brightness_control: true
+          show_color_temp_control: true
+          show_color_control: true
+          tap_action:
+            action: toggle
+          double_tap_action:
+            action: more-info
+          hold_action:
+            action: perform-action
+            perform_action: input_text.set_value
+            target:
+              entity_id: input_text.ipad_selected_light
+            data:
+              value: light.couch_lights
+          card_mod:
+            style: |
+              ha-card {
+                background: none !important;
+                border-radius: 0px !important;
+                border: none !important;
+              }
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+            - type: custom:mushroom-light-card
+              entity: light.living_room_under_couch_lights_big_couch
+              name: Big Couch
+              use_light_color: true
+              show_brightness_control: true
+              tap_action:
+                action: toggle
+              double_tap_action:
+                action: more-info
+              hold_action:
+                action: perform-action
+                perform_action: input_text.set_value
+                target:
+                  entity_id: input_text.ipad_selected_light
+                data:
+                  value: light.living_room_under_couch_lights_big_couch
+              card_mod:
+                style: |
+                  ha-card {
+                    background: none !important;
+                    border-radius: 0px !important;
+                    border: none !important;
+                  }
+            - type: custom:mushroom-light-card
+              entity: light.living_room_under_couch_lights_little_couch
+              name: Little Couch
+              use_light_color: true
+              show_brightness_control: true
+              tap_action:
+                action: toggle
+              double_tap_action:
+                action: more-info
+              hold_action:
+                action: perform-action
+                perform_action: input_text.set_value
+                target:
+                  entity_id: input_text.ipad_selected_light
+                data:
+                  value: light.living_room_under_couch_lights_little_couch
+              card_mod:
+                style: |
+                  ha-card {
+                    background: none !important;
+                    border-radius: 0px !important;
+                    border: none !important;
+                  }
+            - type: custom:mushroom-light-card
+              entity: light.light_behind_couch
+              name: Behind Couch
+              use_light_color: true
+              show_brightness_control: true
+              tap_action:
+                action: toggle
+              double_tap_action:
+                action: more-info
+              hold_action:
+                action: perform-action
+                perform_action: input_text.set_value
+                target:
+                  entity_id: input_text.ipad_selected_light
+                data:
+                  value: light.light_behind_couch
+              card_mod:
+                style: |
+                  ha-card {
+                    background: none !important;
+                    border-radius: 0px !important;
+                    border: none !important;
+                  }
+    - type: custom:mushroom-light-card
+      entity: light.living_room_counter_light
+      name: Counter Light
+      icon: mdi:television-ambient-light
+      use_light_color: true
+      show_brightness_control: true
+      show_color_temp_control: true
+      show_color_control: true
+      tap_action:
+        action: toggle
+      double_tap_action:
+        action: more-info
+      hold_action:
+        action: perform-action
+        perform_action: input_text.set_value
+        target:
+          entity_id: input_text.ipad_selected_light
+        data:
+          value: light.living_room_counter_light
+      card_mod:
+        style: |
+          ha-card {
+            background: rgba(255, 255, 255, 0.03) !important;
+            border-radius: 12px !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          }
+  - type: vertical-stack
+    view_layout:
+      grid-area: footer
+    cards:
+    - type: custom:button-card
+      color_type: blank-card
+      styles:
+        card:
+          - height: 100px
+  # Landscape only: settings for the light selected on the left (press and
+  # hold a light to select it; stored in input_text.ipad_selected_light).
+  # Floats: sticky, so it stays in view while the light list scrolls. The
+  # cell stretches to the row height so the panel has room to move (see
+  # popups/details_panel.yaml for why sticky is set on host and ha-card).
+  - type: custom:mod-card
+    view_layout:
+      grid-area: right
+      place-self: stretch
+      show:
+        mediaquery: "(orientation: landscape)"
+    card_mod:
+      style: |
+        :host {
+          position: sticky;
+          top: 16px;
+        }
+        ha-card {
+          position: sticky;
+          top: 16px;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
+      cards:
+        - type: custom:bubble-card
+          card_type: separator
+          name: Light Settings
+          icon: mdi:tune-variant
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:config-template-card
+          entities:
+            - input_text.ipad_selected_light
+          variables:
+            LIGHT: states['input_text.ipad_selected_light'].state
+          card:
+            # Features a light doesn't support are hidden automatically.
+            # Tap the tile for the full more-info dialog (color wheel etc.).
+            type: tile
+            entity: ${LIGHT}
+            features_position: bottom
+            features:
+              - type: light-brightness
+              - type: light-color-temp
+              - type: light-color-favorites
+              - type: light-effect
+            card_mod:
+              style: |
+                ha-card {
+                  background: rgba(255, 255, 255, 0.03) !important;
+                  border-radius: 12px !important;
+                  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+                }
+        - type: markdown
+          content: >-
+            <ha-icon icon="mdi:gesture-tap-hold"></ha-icon>
+            Press and hold a light on the left to show its settings here.
+          card_mod:
+            style: |
+              ha-card {
+                background: none !important;
+                border: none !important;
+                color: rgba(255, 255, 255, 0.5);
+                font-size: 13px;
+              }

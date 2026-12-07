@@ -1,0 +1,135 @@
+title: Calendar
+path: calendar
+# iPad portrait (744-1024px wide): one full-width column instead of the
+# default masonry view, which caps columns at 500px and splits cards.
+type: custom:masonry-layout
+layout:
+  max_cols: 1
+  max_width: 900
+  padding: 8px 12px 0px 12px
+cards:
+  - !include ../return_button.yaml
+  - type: vertical-stack
+    cards:
+    - type: custom:button-card
+      name: Calendar
+      styles:
+        card:
+          - background: none
+          - border: none
+          - box-shadow: none
+          - padding: 0px 0px 0px 5%
+          - text-align: left
+        name:
+          - justify-self: start
+          - font-size: 28px
+          - font-weight: 700
+          - color: white
+        label:
+          - justify-self: start
+          - font-size: 14px
+          - color: rgba(255, 255, 255, 0.5)
+
+    - type: custom:mushroom-chips-card
+      chips:
+        - type: template
+          icon: mdi:calendar-blank
+          icon_color: "{{ 'blue' if is_state('input_boolean.show_general_calendar', 'on') else 'grey' }}"
+          content: "General"
+          tap_action:
+            action: call-service
+            service: input_boolean.toggle
+            target:
+              entity_id: input_boolean.show_general_calendar
+
+        - type: template
+          icon: mdi:account-group
+          icon_color: "{{ 'amber' if is_state('input_boolean.show_guest_calendar', 'on') else 'grey' }}"
+          content: "Guests"
+          tap_action:
+            action: call-service
+            service: input_boolean.toggle
+            target:
+              entity_id: input_boolean.show_guest_calendar
+
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_boolean.show_general_calendar
+          state: 'on'
+      card:
+        type: vertical-stack
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: General
+            icon: mdi:calendar-blank
+            styles: |
+              .bubble-line {
+                background-color: grey !important;
+                height: 5px !important;
+              }
+          - type: custom:calendar-card-pro
+            entities:
+              - entity: calendar.general
+                accent_color: '#4dabf7'
+            days_to_show: 365
+            # Extra detail (shared with the Guests card below via the anchor).
+            <<: &cal_detail
+              show_month: true
+              show_week_numbers: iso
+              show_current_week_number: true
+              show_time: true
+              show_end_time: true
+              show_duration: true
+              show_countdown: true
+              show_progress_bar: true
+              show_location: true
+              location_max_lines: 0
+              show_description: true
+              description_max_lines: 0
+              weather:
+                entity: weather.knyc
+                position: date
+                date:
+                  show_conditions: true
+                  show_high_temp: true
+                  show_low_temp: true
+                event:
+                  show_conditions: true
+                  show_temp: true
+            tap_action:
+              action: navigate
+              navigation_path: /calendar
+
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_boolean.show_guest_calendar
+          state: 'on'
+      card:
+        type: vertical-stack
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Guests
+            icon: mdi:account-group
+            styles: |
+              .bubble-line {
+                background-color: grey !important;
+                height: 5px !important;
+              }
+          - type: custom:calendar-card-pro
+            entities:
+              - entity: calendar.guest_visits
+                accent_color: '#f59f00'
+            days_to_show: 365
+            <<: *cal_detail
+            tap_action:
+              action: navigate
+              navigation_path: /calendar
+  - type: custom:button-card
+    color_type: blank-card
+    styles:
+      card:
+        - height: 100px

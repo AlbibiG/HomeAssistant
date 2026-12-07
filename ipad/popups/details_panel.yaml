@@ -1,0 +1,108 @@
+# Landscape only: the selected item's details docked on the right of
+# Lists/Search, instead of opening #media_popup / #episode_popup.
+# Floats: sticky, so it stays in view while the list on the left scrolls.
+# The grid cell must stretch to the full row height (as tall as the list);
+# a sticky element can only move within its parent, and layout-card wraps
+# each card in its own element. Sticky is set on both the card host and
+# its ha-card so it works whichever one ends up as the stretched element.
+type: custom:mod-card
+view_layout:
+  grid-area: right
+  place-self: stretch
+  show:
+    mediaquery: "(orientation: landscape)"
+card_mod:
+  style: |
+    :host {
+      position: sticky;
+      top: 16px;
+    }
+    ha-card {
+      position: sticky;
+      top: 16px;
+      /* Ends above the nav bar (25px from the bottom + 70px tall), with room
+         for the 16px top offset. border-box so padding counts toward it. */
+      box-sizing: border-box;
+      max-height: calc(100dvh - 125px);
+      overflow-y: auto;
+      padding: 12px 16px !important;
+      background: rgba(20, 20, 20, 0.45) !important;
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-radius: 20px !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    }
+# Pages replace each other in the panel instead of opening pop-ups.
+# input_select.ipad_details_view picks the page: list taps set media/episode,
+# "View Seasons & Episodes" sets seasons, a season sets episodes, an episode
+# sets episode. Back steps: episode > episodes > seasons > media.
+card:
+  type: vertical-stack
+  cards:
+    # Back button + page title (every page except the media details)
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.ipad_details_view
+          state_not: media
+      card:
+        type: custom:button-card
+        entity: input_select.ipad_details_view
+        icon: mdi:arrow-left
+        show_state: false
+        name: >-
+          [[[ return {seasons: 'Seasons', episodes: 'Episodes', episode: 'Episode'}[entity.state] || ''; ]]]
+        tap_action:
+          action: call-service
+          service: input_select.select_option
+          service_data:
+            entity_id: input_select.ipad_details_view
+            option: >-
+              [[[ return {seasons: 'media', episodes: 'seasons', episode: 'episodes'}[entity.state] || 'media'; ]]]
+        styles:
+          card:
+            - background: none
+            - border: none
+            - box-shadow: none
+            - padding: 4px 0px 8px 0px
+          grid:
+            - grid-template-areas: '"i n"'
+            - grid-template-columns: 36px 1fr
+            - column-gap: 8px
+          img_cell:
+            - width: 36px
+            - height: 36px
+            - border-radius: 50%
+            - background: rgba(255, 255, 255, 0.10)
+          icon:
+            - width: 20px
+            - color: white
+          name:
+            - justify-self: start
+            - font-size: 18px
+            - font-weight: 700
+            - color: white
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.ipad_details_view
+          state: media
+      card: !include media_details.yaml
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.ipad_details_view
+          state: seasons
+      card: !include seasons_list.yaml
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.ipad_details_view
+          state: episodes
+      card: !include episodes_list.yaml
+    - type: conditional
+      conditions:
+        - condition: state
+          entity: input_select.ipad_details_view
+          state: episode
+      card: !include episode_details.yaml

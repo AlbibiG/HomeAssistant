@@ -24,3 +24,79 @@ nav_button_style:
             if (window.location.pathname.includes(variables.path)) return 'white';
             return 'rgba(255, 255, 255, 0.6)';
           ]]]
+
+# ───────────── Pop-up action buttons (popups/media.yaml, popups/episode.yaml) ─────────────
+# Same look as the rest of the dashboard: dark glass, thin light border,
+# 12px corners, icon left + bold white label.
+popup_action:
+  layout: icon_name
+  show_state: false
+  show_label: false
+  styles:
+    card:
+      - height: 52px
+      - padding: 0px 16px
+      - border-radius: 12px
+      - background: rgba(255, 255, 255, 0.06)
+      - border: 1px solid rgba(255, 255, 255, 0.12)
+      - box-shadow: none
+    grid:
+      - grid-template-areas: '"i n"'
+      - grid-template-columns: 22px minmax(0, 1fr)
+      - column-gap: 12px
+    icon:
+      - width: 22px
+      - color: white
+    name:
+      - justify-self: start
+      - text-align: left
+      - white-space: normal
+      - line-height: 1.2
+      - font-size: 14px
+      - font-weight: 600
+      - color: white
+
+# Main action (Send to Kodi): orange like Enter / play on the remote.
+popup_action_primary:
+  template: popup_action
+  styles:
+    card:
+      - background: '#FFA500'
+      - border: none
+    icon:
+      - color: '#111111'
+    name:
+      - color: '#111111'
+
+# Personal list row. variables.in_list: true shows a green check and a
+# "Remove" pill, false a plus and an "Add" pill.
+popup_list_row:
+  template: popup_action
+  variables:
+    in_list: false
+  icon: >-
+    [[[ return variables.in_list ? 'mdi:playlist-check' : 'mdi:playlist-plus'; ]]]
+  custom_fields:
+    pill: >-
+      [[[ return variables.in_list ? 'Remove' : 'Add'; ]]]
+  styles:
+    card:
+      - height: 48px
+    grid:
+      - grid-template-areas: '"i n pill"'
+      - grid-template-columns: 22px minmax(0, 1fr) auto
+    icon:
+      - color: >-
+          [[[ return variables.in_list ? '#4caf50' : 'rgba(255, 255, 255, 0.7)'; ]]]
+    name:
+      - font-weight: 500
+    custom_fields:
+      pill:
+        - padding: 4px 12px
+        - border-radius: 999px
+        - font-size: 12px
+        - font-weight: 700
+        - background: >-
+            [[[ return variables.in_list ? 'rgba(255, 82, 82, 0.15)' : 'rgba(255, 165, 0, 0.15)'; ]]]
+        - color: >-
+            [[[ return variables.in_list ? '#ff6b6b' : '#FFA500'; ]]]

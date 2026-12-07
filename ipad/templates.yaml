@@ -1,0 +1,196 @@
+nav_button_style:
+  color_type: icon
+  styles:
+    card:
+      - background: none
+      - border: none
+      - box-shadow: none
+      - height: 60px
+    icon:
+      - width: 24px
+      - filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6))
+      - color: |
+          [[[
+            if (window.location.pathname.includes(variables.path)) return 'var(--accent-color, #FFA500)';
+            return 'rgba(255, 255, 255, 0.6)';
+          ]]]
+    name:
+      - font-size: 10px
+      - font-weight: 600
+      - letter-spacing: 0.3px
+      - text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6)
+      - color: |
+          [[[
+            if (window.location.pathname.includes(variables.path)) return 'white';
+            return 'rgba(255, 255, 255, 0.6)';
+          ]]]
+
+# ───────────── Kodi remote, landscape (views/remotes/kodi_landscape.yaml) ─────────────
+# Dark rounded key that sends variables.control to script.universal_remote.
+kodi_ls_key:
+  show_name: false
+  show_state: false
+  show_label: false
+  variables:
+    control: ''
+  tap_action:
+    action: call-service
+    service: script.universal_remote
+    service_data:
+      control: '[[[ return variables.control; ]]]'
+  styles:
+    card:
+      - height: 56px
+      - padding: 0px
+      - border: none
+      - border-radius: 12px
+      - box-shadow: none
+      - background: '#1e252e'
+    icon:
+      - width: 22px
+      - color: white
+    name:
+      - font-size: 14px
+      - font-weight: 600
+      - color: white
+
+# Round 52px key (power row).
+kodi_ls_round:
+  template: kodi_ls_key
+  styles:
+    card:
+      - width: 60px
+      - height: 60px
+      - border-radius: 50%
+    icon:
+      - width: 26px
+
+# Round 40px volume key. variables.vol_entity follows the selected Kodi player:
+# CoreELEC -> AVR, Bedroom Kodi -> bedroom TV (same as the portrait remote).
+kodi_ls_vol:
+  show_name: false
+  show_state: false
+  show_label: false
+  triggers_update:
+    - input_select.kodi_player
+    - media_player.avr
+    - media_player.tcl_tv
+  variables:
+    vol_entity: >-
+      [[[ return states['input_select.kodi_player']?.state === 'Bedroom Kodi'
+            ? 'media_player.tcl_tv' : 'media_player.avr'; ]]]
+  styles:
+    card:
+      - width: 40px
+      - height: 40px
+      - padding: 0px
+      - border: none
+      - border-radius: 50%
+      - box-shadow: none
+      - background: '#1e252e'
+    icon:
+      - width: 18px
+      - color: white
+    name:
+      - font-size: 13px
+      - font-weight: 700
+      - color: white
+
+# D-pad key: as tall as the left panel allows. 549px = everything else in the
+# panel (header, pills, power row, nav row, gaps, spacing around the D-pad);
+# clamped to 64-100px.
+kodi_ls_dpad:
+  template: kodi_ls_key
+  styles:
+    card:
+      - height: clamp(64px, calc((100dvh - 549px) / 3), 100px)
+      - border-radius: 16px
+    icon:
+      - width: 34px
+    name:
+      - font-size: 18px
+
+# ───────────── Pop-up / side panel action buttons (popups/*_details.yaml) ─────────────
+# Same look as the rest of the dashboard: dark glass, thin light border,
+# 12px corners, icon left + bold white label.
+popup_action:
+  layout: icon_name
+  show_state: false
+  show_label: false
+  styles:
+    card:
+      - height: 52px
+      - padding: 0px 16px
+      - border-radius: 12px
+      - background: rgba(255, 255, 255, 0.06)
+      - border: 1px solid rgba(255, 255, 255, 0.12)
+      - box-shadow: none
+    grid:
+      - grid-template-areas: '"i n"'
+      - grid-template-columns: 22px minmax(0, 1fr)
+      - column-gap: 12px
+    icon:
+      - width: 22px
+      - color: white
+    name:
+      - justify-self: start
+      - text-align: left
+      - white-space: normal
+      - line-height: 1.2
+      - font-size: 14px
+      - font-weight: 600
+      - color: white
+
+# Main action (Send to Kodi): accent colour, like Enter / play on the remote.
+popup_action_primary:
+  template: popup_action
+  styles:
+    card:
+      - background: 'var(--accent-color, #FFA500)'
+      - border: none
+    icon:
+      - color: '#111111'
+    name:
+      - color: '#111111'
+
+# Personal list row. variables.in_list: true shows a green check and a
+# "Remove" pill, false a plus and an "Add" pill.
+popup_list_row:
+  template: popup_action
+  variables:
+    in_list: false
+  icon: >-
+    [[[ return variables.in_list ? 'mdi:playlist-check' : 'mdi:playlist-plus'; ]]]
+  custom_fields:
+    pill: >-
+      [[[ return variables.in_list ? 'Remove' : 'Add'; ]]]
+  styles:
+    card:
+      - height: 48px
+    grid:
+      - grid-template-areas: '"i n pill"'
+      - grid-template-columns: 22px minmax(0, 1fr) auto
+    icon:
+      - color: >-
+          [[[ return variables.in_list ? '#4caf50' : 'rgba(255, 255, 255, 0.7)'; ]]]
+    name:
+      - font-weight: 500
+    custom_fields:
+      pill:
+        - padding: 4px 12px
+        - border-radius: 999px
+        - font-size: 12px
+        - font-weight: 700
+        - background: >-
+            [[[ return variables.in_list ? 'rgba(255, 82, 82, 0.15)' : 'color-mix(in srgb, var(--accent-color, #FFA500) 15%, transparent)'; ]]]
+        - color: >-
+            [[[ return variables.in_list ? '#ff6b6b' : 'var(--accent-color, #FFA500)'; ]]]
+
+# D-pad key for the Living TV / Bedroom TV landscape remotes. Same as
+# kodi_ls_dpad, but those remotes have no player/profile row above the power
+# row, so 60px less is taken: 489px instead of 549px.
+tv_ls_dpad:
+  template: kodi_ls_dpad
+  styles:
+    card:
+      - height: clamp(64px, calc((100dvh - 489px) / 3), 100px)

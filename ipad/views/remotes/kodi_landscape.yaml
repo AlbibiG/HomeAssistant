@@ -1,0 +1,558 @@
+# Kodi remote, landscape only (portrait uses kodi.yaml).
+#   Left panel:  player + profile | power row | D-pad | Back / Home / Menu
+#   Right panel: AVR + TV inputs (CoreELEC only) | artwork | now playing
+# The card fills the screen height between the view header and the nav bar:
+# 245px = header above (~125px) + spacer/nav bar below (~120px). Tune that
+# number in both panels' `height` if the card overlaps the nav bar or leaves
+# a gap. Key styles live in ipad/templates.yaml (kodi_ls_*).
+type: custom:layout-card
+layout_type: custom:grid-layout
+layout:
+  margin: 0px
+  padding: 0px
+  card_margin: 0px
+  grid-gap: 0px
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr)
+cards:
+  # ───────────────────────── Left panel ─────────────────────────
+  - type: custom:mod-card
+    card_mod:
+      style: |
+        ha-card {
+          background: #0f141a !important;
+          border-radius: 20px 0px 0px 20px !important;
+          border: none !important;
+          box-shadow: none !important;
+          padding: 18px !important;
+        }
+    card:
+      type: custom:layout-card
+      layout_type: custom:grid-layout
+      layout:
+        margin: 0px
+        padding: 0px
+        card_margin: 0px
+        # panel height minus its 2 x 18px padding
+        height: max(404px, calc(100dvh - 281px))
+        # Two empty rows ("." areas) add space around the D-pad:
+        # pills > 10 > power > 30 > D-pad > 46 > Back/Home/Menu.
+        grid-gap: 10px
+        grid-template-columns: minmax(0, 1fr)
+        grid-template-rows: auto auto 10px minmax(0, 1fr) 26px auto
+        grid-template-areas: '"selects" "power" "." "dpad" "." "nav"'
+      cards:
+        # Player (left) and profile (right) pills
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: selects
+          layout:
+            margin: 0px
+            padding: 0px
+            card_margin: 0px
+            grid-gap: 8px
+            grid-template-columns: minmax(0, 180px) minmax(0, 1fr) minmax(0, 180px)
+          cards:
+            - type: custom:bubble-card
+              card_type: select
+              entity: input_select.kodi_player
+              show_state: true
+              show_icon: true
+              show_name: false
+              view_layout:
+                grid-column: 1
+              styles: &kodi_ls_pill |
+                .bubble-container, .bubble-select-card-container {
+                  background: #1e252e !important;
+                  border-radius: 999px !important;
+                  border: none !important;
+                }
+                .bubble-dropdown-arrow, .bubble-icon-container {
+                  background: transparent !important;
+                }
+                .bubble-state {
+                  color: white !important;
+                  font-weight: 700 !important;
+                  opacity: 1 !important;
+                }
+            - type: custom:bubble-card
+              card_type: select
+              entity: input_select.kodi_profile
+              show_state: true
+              show_icon: true
+              show_name: false
+              view_layout:
+                grid-column: 3
+              tap_action:
+                action: call-service
+                service: script.universal_remote
+                data:
+                  control: 'LoadProfile'
+              styles: *kodi_ls_pill
+
+        # Power row: all power (red), bass shaker amp (CoreELEC only), device power
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: power
+          layout:
+            margin: 0px
+            padding: 0px
+            card_margin: 0px
+            grid-gap: 12px
+            grid-template-columns: repeat(3, 60px)
+            place-content: center start
+          cards:
+            - type: custom:button-card
+              template: kodi_ls_round
+              icon: mdi:power
+              variables:
+                control: Master_Power
+              styles:
+                card:
+                  - background: '#e53935'
+            - type: conditional
+              conditions:
+                - condition: state
+                  entity: input_select.kodi_player
+                  state: CoreELEC
+              card:
+                type: custom:button-card
+                template: kodi_ls_round
+                entity: switch.bass_shaker_amp_outlet
+                icon: >-
+                  [[[ return entity?.state === 'on' ? 'mdi:amplifier' : 'mdi:amplifier-off'; ]]]
+                tap_action:
+                  action: toggle
+                styles:
+                  icon:
+                    - color: >-
+                        [[[ return entity?.state === 'on' ? '#228B22' : 'rgba(255, 255, 255, 0.6)'; ]]]
+            - type: custom:button-card
+              template: kodi_ls_round
+              icon: mdi:power
+              variables:
+                control: Power
+              styles:
+                card:
+                  - background: '#3a434e'
+
+        # D-pad, centered in the space left over
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: dpad
+            place-self: center
+          layout:
+            margin: 0px
+            padding: 0px
+            card_margin: 0px
+            grid-gap: 8px
+            grid-template-columns: repeat(3, clamp(76px, calc((100dvh - 549px) / 3 * 1.25), 130px))
+            grid-template-rows: repeat(3, clamp(64px, calc((100dvh - 549px) / 3), 100px))
+            grid-template-areas: '". up ." "left ok right" ". down ."'
+          cards:
+            - type: custom:button-card
+              template: kodi_ls_dpad
+              icon: mdi:chevron-up
+              variables: {control: Up}
+              view_layout: {grid-area: up}
+            - type: custom:button-card
+              template: kodi_ls_dpad
+              icon: mdi:chevron-left
+              variables: {control: Left}
+              view_layout: {grid-area: left}
+            - type: custom:button-card
+              template: kodi_ls_dpad
+              name: Enter
+              show_name: true
+              show_icon: false
+              variables: {control: Enter}
+              view_layout: {grid-area: ok}
+              hold_action:
+                action: call-service
+                service: script.universal_remote
+                service_data:
+                  control: MoreInfo
+              styles:
+                card:
+                  - background: 'var(--accent-color, #FFA500)'
+                name:
+                  - color: '#111111'
+                  - font-weight: 700
+            - type: custom:button-card
+              template: kodi_ls_dpad
+              icon: mdi:chevron-right
+              variables: {control: Right}
+              view_layout: {grid-area: right}
+            - type: custom:button-card
+              template: kodi_ls_dpad
+              icon: mdi:chevron-down
+              variables: {control: Down}
+              view_layout: {grid-area: down}
+
+        # Back / Home (double-tap: fullscreen) / Menu
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: nav
+          layout:
+            margin: 0px
+            padding: 0px
+            card_margin: 0px
+            grid-gap: 10px
+            grid-template-columns: repeat(3, minmax(0, 1fr))
+          cards:
+            # Icon-only keys (show_name is off in kodi_ls_key; names kept for reference)
+            - &kodi_ls_navkey
+              type: custom:button-card
+              template: kodi_ls_key
+              name: Back
+              icon: mdi:arrow-left
+              variables: {control: Back}
+              styles:
+                card:
+                  - height: 56px
+                icon:
+                  - width: 28px
+            - <<: *kodi_ls_navkey
+              name: Home
+              icon: mdi:home
+              variables: {control: Home}
+              double_tap_action:
+                action: call-service
+                service: script.universal_remote
+                service_data:
+                  control: FullscreenToggle
+            - <<: *kodi_ls_navkey
+              name: Menu
+              icon: mdi:menu
+              variables: {control: Menu}
+
+  # ───────────────────────── Right panel ─────────────────────────
+  - type: custom:mod-card
+    card_mod:
+      style: |
+        ha-card {
+          background: color-mix(in srgb, var(--primary-color, #2c3b4f) 35%, #141b24) !important;
+          border-radius: 0px 20px 20px 0px !important;
+          border: none !important;
+          box-shadow: none !important;
+          padding: 18px !important;
+        }
+    card:
+      type: custom:layout-card
+      layout_type: custom:grid-layout
+      layout:
+        margin: 0px
+        padding: 0px
+        card_margin: 0px
+        height: max(404px, calc(100dvh - 281px))
+        grid-gap: 14px
+        grid-template-columns: minmax(0, 1fr)
+        grid-template-rows: auto minmax(0, 1fr) auto
+        grid-template-areas: '"inputs" "art" "player"'
+      cards:
+        # AVR / TV inputs (CoreELEC only, as in portrait)
+        - type: conditional
+          view_layout:
+            grid-area: inputs
+          conditions:
+            - condition: state
+              entity: input_select.kodi_player
+              state: CoreELEC
+          card:
+            type: custom:layout-card
+            layout_type: custom:grid-layout
+            layout:
+              margin: 0px
+              padding: 0px
+              card_margin: 0px
+              grid-gap: 12px
+              grid-template-columns: repeat(2, minmax(0, 1fr))
+            cards:
+              - type: custom:bubble-card
+                card_type: select
+                entity: input_select.avr_inputs
+                show_name: true
+                show_state: true
+                show_icon: false
+                styles: &kodi_ls_input |
+                  .bubble-container, .bubble-select-card-container {
+                    background: #141b24 !important;
+                    border-radius: 14px !important;
+                    border: none !important;
+                  }
+                  .bubble-dropdown-arrow {
+                    background: rgba(255, 255, 255, 0.08) !important;
+                    border-radius: 50% !important;
+                  }
+                  .bubble-name {
+                    color: rgba(255, 255, 255, 0.6) !important;
+                    font-size: 11px !important;
+                    font-weight: 500 !important;
+                  }
+                  .bubble-state {
+                    color: white !important;
+                    font-size: 14px !important;
+                    font-weight: 700 !important;
+                    opacity: 1 !important;
+                  }
+              - type: custom:bubble-card
+                card_type: select
+                entity: input_select.tv_inputs
+                show_name: true
+                show_state: true
+                show_icon: false
+                styles: *kodi_ls_input
+
+        # Artwork: TMDB landscape backdrop (input_text.kodi_backdrop_path, set by
+        # the "Dashboard Poster" automation) filling the area. Falls back to the
+        # portrait poster, contained over a blurred copy, if there's no backdrop.
+        # Thin progress bar along the bottom.
+        - type: custom:button-card
+          view_layout:
+            grid-area: art
+          show_name: false
+          show_icon: false
+          show_state: false
+          tap_action:
+            action: none
+          triggers_update:
+            - sensor.kodi_selected_player
+            - media_player.coreelec
+            - media_player.bedroom_kodi
+            - input_text.kodi_poster_path
+            - input_text.kodi_backdrop_path
+          card_mod:
+            style: |
+              :host {
+                display: block;
+                height: 100%;
+              }
+          custom_fields:
+            art: |
+              [[[
+                const p = states[states['sensor.kodi_selected_player']?.state];
+                const active = p && ['playing', 'paused'].includes(p.state);
+                const backdrop = states['input_text.kodi_backdrop_path']?.state || '';
+                const poster = states['input_text.kodi_poster_path']?.state || '';
+                const useBackdrop = backdrop.startsWith('/');
+                const path = useBackdrop ? backdrop : poster;
+                const hasArt = active && path.startsWith('/');
+                if (!hasArt) {
+                  return `<div style="height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:rgba(255,255,255,0.45); font-size:14px;">
+                            <ha-icon icon="mdi:kodi" style="--mdc-icon-size:40px;"></ha-icon>
+                            ${active ? 'No artwork' : 'Nothing playing'}
+                          </div>`;
+                }
+                const url = `https://image.tmdb.org/t/p/${useBackdrop ? 'w1280' : 'w780'}${path}`;
+                const a = p.attributes || {};
+                const dur = Number(a.media_duration) || 0;
+                const pos = Number(a.media_position) || 0;
+                const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
+                const art = useBackdrop
+                  ? `<div style="position:absolute; inset:0; background:url('${url}') center / cover no-repeat;"></div>`
+                  : `<div style="position:absolute; inset:-40px; background:url('${url}') center / cover; filter:blur(28px) brightness(0.5);"></div>
+                     <div style="position:absolute; inset:12px 12px 16px 12px; background:url('${url}') center / contain no-repeat;"></div>`;
+                return `<div style="position:relative; height:100%; overflow:hidden; border-radius:16px;">
+                          ${art}
+                          <div style="position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(255,255,255,0.15);">
+                            <div style="height:100%; width:${pct}%; background:var(--accent-color, #FFA500);"></div>
+                          </div>
+                        </div>`;
+              ]]]
+          styles:
+            card:
+              - height: 100%
+              - min-height: 160px
+              - padding: 0px
+              - background: none
+              - border: none
+              - box-shadow: none
+              - border-radius: 16px
+              - cursor: default
+            grid:
+              - grid-template-areas: '"art"'
+              - grid-template-columns: 100%
+              - grid-template-rows: 100%
+              - height: 100%
+            custom_fields:
+              art:
+                - height: 100%
+                - width: 100%
+
+        # Now playing: title + episode, volume, transport
+        - type: custom:mod-card
+          view_layout:
+            grid-area: player
+          card_mod:
+            style: |
+              ha-card {
+                background: #141b24 !important;
+                border-radius: 16px !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 14px 16px !important;
+              }
+          card:
+            type: custom:layout-card
+            layout_type: custom:grid-layout
+            layout:
+              margin: 0px
+              padding: 0px
+              card_margin: 0px
+              grid-gap: 12px 16px
+              grid-template-columns: minmax(0, 1fr) auto
+              grid-template-areas: '"info vol" "transport transport"'
+            cards:
+              - type: custom:button-card
+                view_layout:
+                  grid-area: info
+                  place-self: center stretch
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: none
+                triggers_update:
+                  - sensor.kodi_selected_player
+                  - media_player.coreelec
+                  - media_player.bedroom_kodi
+                custom_fields:
+                  info: |
+                    [[[
+                      const p = states[states['sensor.kodi_selected_player']?.state];
+                      const a = p?.attributes || {};
+                      const active = p && ['playing', 'paused'].includes(p.state);
+                      const esc = (s) => String(s ?? '').replace(/[&<>"]/g,
+                        (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+                      const title = active ? (a.media_title || 'Playing') : 'Nothing playing';
+                      let sub = states['input_select.kodi_player']?.state || '';
+                      if (active && a.media_series_title) {
+                        sub = a.media_series_title;
+                        if (a.media_season != null && a.media_episode != null) {
+                          sub += ` · S${a.media_season}E${a.media_episode}`;
+                        }
+                      } else if (active && a.media_content_type === 'movie') {
+                        sub = 'Movie';
+                      }
+                      return `<div style="font-size:18px; font-weight:700; color:white; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(title)}</div>
+                              <div style="margin-top:2px; font-size:13px; color:rgba(255,255,255,0.55); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(sub)}</div>`;
+                    ]]]
+                styles:
+                  card:
+                    - padding: 0px
+                    - background: none
+                    - border: none
+                    - box-shadow: none
+                    - cursor: default
+                  grid:
+                    - grid-template-areas: '"info"'
+                    - grid-template-columns: minmax(0, 1fr)
+                  custom_fields:
+                    info:
+                      - text-align: left
+                      - min-width: 0
+
+              # Mute / - / volume % / +
+              - type: custom:layout-card
+                layout_type: custom:grid-layout
+                view_layout:
+                  grid-area: vol
+                  place-self: center end
+                layout:
+                  margin: 0px
+                  padding: 0px
+                  card_margin: 0px
+                  grid-gap: 8px
+                  grid-template-columns: 40px 40px 56px 40px
+                  place-items: center
+                cards:
+                  - type: custom:button-card
+                    template: kodi_ls_vol
+                    icon: mdi:volume-mute
+                    tap_action:
+                      action: call-service
+                      service: script.mute_toggle
+                      service_data:
+                        source: '[[[ return variables.vol_entity; ]]]'
+                    styles:
+                      icon:
+                        - color: >-
+                            [[[ return states[variables.vol_entity]?.attributes?.is_volume_muted
+                                  ? '#ff6b81' : 'white'; ]]]
+                  - type: custom:button-card
+                    template: kodi_ls_vol
+                    icon: mdi:minus
+                    tap_action:
+                      action: call-service
+                      service: media_player.volume_down
+                      service_data:
+                        entity_id: '[[[ return variables.vol_entity; ]]]'
+                  - type: custom:button-card
+                    template: kodi_ls_vol
+                    show_icon: false
+                    show_name: true
+                    name: >-
+                      [[[ const v = states[variables.vol_entity]?.attributes?.volume_level;
+                          return v == null ? '–' : Math.round(v * 100) + '%'; ]]]
+                    tap_action:
+                      action: none
+                    styles:
+                      card:
+                        - width: 56px
+                        - border-radius: 20px
+                        - cursor: default
+                  - type: custom:button-card
+                    template: kodi_ls_vol
+                    icon: mdi:plus
+                    tap_action:
+                      action: call-service
+                      service: media_player.volume_up
+                      service_data:
+                        entity_id: '[[[ return variables.vol_entity; ]]]'
+
+              # Transport: play/pause is the wide accent-colour key
+              - type: custom:layout-card
+                layout_type: custom:grid-layout
+                view_layout:
+                  grid-area: transport
+                layout:
+                  margin: 0px
+                  padding: 0px
+                  card_margin: 0px
+                  grid-gap: 10px
+                  grid-template-columns: 1fr 1fr 2fr 1fr 1fr
+                cards:
+                  - type: custom:button-card
+                    template: kodi_ls_key
+                    icon: mdi:skip-backward
+                    variables: {control: SkipBackward}
+                    styles: {card: [{height: 56px}], icon: [{width: 26px}]}
+                  - type: custom:button-card
+                    template: kodi_ls_key
+                    icon: mdi:rewind
+                    variables: {control: Rewind}
+                    styles: {card: [{height: 56px}], icon: [{width: 26px}]}
+                  - type: custom:button-card
+                    template: kodi_ls_key
+                    icon: mdi:play-pause
+                    variables: {control: PlayPause}
+                    styles:
+                      card:
+                        - height: 56px
+                        - background: 'var(--accent-color, #FFA500)'
+                      icon:
+                        - color: '#111111'
+                        - width: 28px
+                  - type: custom:button-card
+                    template: kodi_ls_key
+                    icon: mdi:fast-forward
+                    variables: {control: FastForward}
+                    styles: {card: [{height: 56px}], icon: [{width: 26px}]}
+                  - type: custom:button-card
+                    template: kodi_ls_key
+                    icon: mdi:skip-forward
+                    variables: {control: SkipForward}
+                    styles: {card: [{height: 56px}], icon: [{width: 26px}]}

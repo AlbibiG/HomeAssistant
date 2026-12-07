@@ -1,0 +1,411 @@
+# Living TV remote, landscape only (portrait uses living_room.yaml).
+# Same look as kodi_landscape.yaml:
+#   Left panel:  power row (all power, bass shaker amp, TV power) | D-pad | Back / Home / Menu
+#   Right panel: AVR + TV inputs | artwork | now playing + AVR volume
+# No transport row: script.universal_remote has no play/pause/skip for Living TV.
+# Height: 245px / 281px as in kodi_landscape.yaml (header above + nav bar below).
+type: custom:layout-card
+layout_type: custom:grid-layout
+layout:
+  margin: 0px
+  padding: 0px
+  card_margin: 0px
+  grid-gap: 0px
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr)
+cards:
+  # ───────────────────────── Left panel ─────────────────────────
+  - type: custom:mod-card
+    card_mod:
+      style: |
+        ha-card {
+          background: #0f141a !important;
+          border-radius: 20px 0px 0px 20px !important;
+          border: none !important;
+          box-shadow: none !important;
+          padding: 18px !important;
+        }
+    card:
+      type: custom:layout-card
+      layout_type: custom:grid-layout
+      layout:
+        margin: 0px
+        padding: 0px
+        card_margin: 0px
+        height: max(404px, calc(100dvh - 281px))
+        # power > 30 > D-pad > 46 > Back/Home/Menu (as on the Kodi remote)
+        grid-gap: 10px
+        grid-template-columns: minmax(0, 1fr)
+        grid-template-rows: auto 10px minmax(0, 1fr) 26px auto
+        grid-template-areas: '"power" "." "dpad" "." "nav"'
+      cards:
+        # Power row: all power (red), bass shaker amp, TV power
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: power
+          layout:
+            margin: 0px
+            padding: 0px
+            card_margin: 0px
+            grid-gap: 12px
+            grid-template-columns: repeat(3, 60px)
+            place-content: center start
+          cards:
+            - type: custom:button-card
+              template: kodi_ls_round
+              icon: mdi:power
+              variables:
+                control: Master_Power
+              styles:
+                card:
+                  - background: '#e53935'
+            - type: custom:button-card
+              template: kodi_ls_round
+              entity: switch.bass_shaker_amp_outlet
+              icon: >-
+                [[[ return entity?.state === 'on' ? 'mdi:amplifier' : 'mdi:amplifier-off'; ]]]
+              tap_action:
+                action: toggle
+              styles:
+                icon:
+                  - color: >-
+                      [[[ return entity?.state === 'on' ? '#228B22' : 'rgba(255, 255, 255, 0.6)'; ]]]
+            - type: custom:button-card
+              template: kodi_ls_round
+              icon: mdi:power
+              variables:
+                control: Power
+              styles:
+                card:
+                  - background: '#3a434e'
+
+        # D-pad
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: dpad
+            place-self: center
+          layout:
+            margin: 0px
+            padding: 0px
+            card_margin: 0px
+            grid-gap: 8px
+            grid-template-columns: repeat(3, clamp(76px, calc((100dvh - 489px) / 3 * 1.25), 130px))
+            grid-template-rows: repeat(3, clamp(64px, calc((100dvh - 489px) / 3), 100px))
+            grid-template-areas: '". up ." "left ok right" ". down ."'
+          cards:
+            - type: custom:button-card
+              template: tv_ls_dpad
+              icon: mdi:chevron-up
+              variables: {control: Up}
+              view_layout: {grid-area: up}
+            - type: custom:button-card
+              template: tv_ls_dpad
+              icon: mdi:chevron-left
+              variables: {control: Left}
+              view_layout: {grid-area: left}
+            - type: custom:button-card
+              template: tv_ls_dpad
+              name: Enter
+              show_name: true
+              show_icon: false
+              variables: {control: Enter}
+              view_layout: {grid-area: ok}
+              styles:
+                card:
+                  - background: 'var(--accent-color, #FFA500)'
+                name:
+                  - color: '#111111'
+                  - font-weight: 700
+            - type: custom:button-card
+              template: tv_ls_dpad
+              icon: mdi:chevron-right
+              variables: {control: Right}
+              view_layout: {grid-area: right}
+            - type: custom:button-card
+              template: tv_ls_dpad
+              icon: mdi:chevron-down
+              variables: {control: Down}
+              view_layout: {grid-area: down}
+
+        # Back / Home / Menu (icon only)
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: nav
+          layout:
+            margin: 0px
+            padding: 0px
+            card_margin: 0px
+            grid-gap: 10px
+            grid-template-columns: repeat(3, minmax(0, 1fr))
+          cards:
+            - &tv_ls_navkey
+              type: custom:button-card
+              template: kodi_ls_key
+              name: Back
+              icon: mdi:arrow-left
+              variables: {control: Back}
+              styles:
+                card:
+                  - height: 56px
+                icon:
+                  - width: 28px
+            - <<: *tv_ls_navkey
+              name: Home
+              icon: mdi:home
+              variables: {control: Home}
+            - <<: *tv_ls_navkey
+              name: Menu
+              icon: mdi:menu
+              variables: {control: Menu}
+
+  # ───────────────────────── Right panel ─────────────────────────
+  - type: custom:mod-card
+    card_mod:
+      style: |
+        ha-card {
+          background: color-mix(in srgb, var(--primary-color, #2c3b4f) 35%, #141b24) !important;
+          border-radius: 0px 20px 20px 0px !important;
+          border: none !important;
+          box-shadow: none !important;
+          padding: 18px !important;
+        }
+    card:
+      type: custom:layout-card
+      layout_type: custom:grid-layout
+      layout:
+        margin: 0px
+        padding: 0px
+        card_margin: 0px
+        height: max(404px, calc(100dvh - 281px))
+        grid-gap: 14px
+        grid-template-columns: minmax(0, 1fr)
+        grid-template-rows: auto minmax(0, 1fr) auto
+        grid-template-areas: '"inputs" "art" "player"'
+      cards:
+        # AVR / TV inputs
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: inputs
+          layout:
+            margin: 0px
+            padding: 0px
+            card_margin: 0px
+            grid-gap: 12px
+            grid-template-columns: repeat(2, minmax(0, 1fr))
+          cards:
+            - type: custom:bubble-card
+              card_type: select
+              entity: input_select.avr_inputs
+              show_name: true
+              show_state: true
+              show_icon: false
+              styles: &tv_ls_input |
+                .bubble-container, .bubble-select-card-container {
+                  background: #141b24 !important;
+                  border-radius: 14px !important;
+                  border: none !important;
+                }
+                .bubble-dropdown-arrow {
+                  background: rgba(255, 255, 255, 0.08) !important;
+                  border-radius: 50% !important;
+                }
+                .bubble-name {
+                  color: rgba(255, 255, 255, 0.6) !important;
+                  font-size: 11px !important;
+                  font-weight: 500 !important;
+                }
+                .bubble-state {
+                  color: white !important;
+                  font-size: 14px !important;
+                  font-weight: 700 !important;
+                  opacity: 1 !important;
+                }
+            - type: custom:bubble-card
+              card_type: select
+              entity: input_select.tv_inputs
+              show_name: true
+              show_state: true
+              show_icon: false
+              styles: *tv_ls_input
+
+        # Artwork: the TV's own now-playing image when it has one,
+        # otherwise the TV name and current input.
+        - type: custom:button-card
+          entity: media_player.living_tv_2
+          view_layout:
+            grid-area: art
+          show_name: false
+          show_icon: false
+          show_state: false
+          tap_action:
+            action: none
+          card_mod:
+            style: |
+              :host {
+                display: block;
+                height: 100%;
+              }
+          custom_fields:
+            art: |
+              [[[
+                const a = entity?.attributes || {};
+                const on = entity && !['off', 'unavailable', 'unknown'].includes(entity.state);
+                const pic = a.entity_picture;
+                if (on && pic) {
+                  return `<div style="position:relative; height:100%; overflow:hidden; border-radius:16px;">
+                            <div style="position:absolute; inset:-40px; background:url('${pic}') center / cover; filter:blur(28px) brightness(0.5);"></div>
+                            <div style="position:absolute; inset:12px; background:url('${pic}') center / contain no-repeat;"></div>
+                          </div>`;
+                }
+                return `<div style="height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:rgba(255,255,255,0.45); font-size:14px;">
+                          <ha-icon icon="mdi:television" style="--mdc-icon-size:40px;"></ha-icon>
+                          ${on ? (a.source || 'Living TV') : 'TV is off'}
+                        </div>`;
+              ]]]
+          styles:
+            card:
+              - height: 100%
+              - min-height: 160px
+              - padding: 0px
+              - background: none
+              - border: none
+              - box-shadow: none
+              - border-radius: 16px
+              - cursor: default
+            grid:
+              - grid-template-areas: '"art"'
+              - grid-template-columns: 100%
+              - grid-template-rows: 100%
+              - height: 100%
+            custom_fields:
+              art:
+                - height: 100%
+                - width: 100%
+
+        # Now playing + AVR volume
+        - type: custom:mod-card
+          view_layout:
+            grid-area: player
+          card_mod:
+            style: |
+              ha-card {
+                background: #141b24 !important;
+                border-radius: 16px !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 14px 16px !important;
+              }
+          card:
+            type: custom:layout-card
+            layout_type: custom:grid-layout
+            layout:
+              margin: 0px
+              padding: 0px
+              card_margin: 0px
+              grid-gap: 12px 16px
+              grid-template-columns: minmax(0, 1fr) auto
+              grid-template-areas: '"info vol"'
+            cards:
+              - type: custom:button-card
+                entity: media_player.living_tv_2
+                view_layout:
+                  grid-area: info
+                  place-self: center stretch
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: more-info
+                custom_fields:
+                  info: |
+                    [[[
+                      const a = entity?.attributes || {};
+                      const on = entity && !['off', 'unavailable', 'unknown'].includes(entity.state);
+                      const esc = (s) => String(s ?? '').replace(/[&<>"]/g,
+                        (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+                      const title = on ? (a.media_title || a.app_name || a.source || 'Living TV') : 'Living TV';
+                      const parts = on
+                        ? [a.media_series_title || a.media_artist, a.source !== title ? a.source : null].filter(Boolean)
+                        : ['Off'];
+                      const sub = parts.length ? parts.join(' · ') : 'On';
+                      return `<div style="font-size:18px; font-weight:700; color:white; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(title)}</div>
+                              <div style="margin-top:2px; font-size:13px; color:rgba(255,255,255,0.55); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(sub)}</div>`;
+                    ]]]
+                styles:
+                  card:
+                    - padding: 0px
+                    - background: none
+                    - border: none
+                    - box-shadow: none
+                  grid:
+                    - grid-template-areas: '"info"'
+                    - grid-template-columns: minmax(0, 1fr)
+                  custom_fields:
+                    info:
+                      - text-align: left
+                      - min-width: 0
+
+              # Mute / - / volume % / + (AVR)
+              - type: custom:layout-card
+                layout_type: custom:grid-layout
+                view_layout:
+                  grid-area: vol
+                  place-self: center end
+                layout:
+                  margin: 0px
+                  padding: 0px
+                  card_margin: 0px
+                  grid-gap: 8px
+                  grid-template-columns: 40px 40px 56px 40px
+                  place-items: center
+                cards:
+                  - type: custom:button-card
+                    template: kodi_ls_vol
+                    variables: {vol_entity: media_player.avr}
+                    icon: mdi:volume-mute
+                    tap_action:
+                      action: call-service
+                      service: script.mute_toggle
+                      service_data:
+                        source: media_player.avr
+                    styles:
+                      icon:
+                        - color: >-
+                            [[[ return states['media_player.avr']?.attributes?.is_volume_muted
+                                  ? '#ff6b81' : 'white'; ]]]
+                  - type: custom:button-card
+                    template: kodi_ls_vol
+                    variables: {vol_entity: media_player.avr}
+                    icon: mdi:minus
+                    tap_action:
+                      action: call-service
+                      service: media_player.volume_down
+                      service_data:
+                        entity_id: media_player.avr
+                  - type: custom:button-card
+                    template: kodi_ls_vol
+                    variables: {vol_entity: media_player.avr}
+                    show_icon: false
+                    show_name: true
+                    name: >-
+                      [[[ const v = states['media_player.avr']?.attributes?.volume_level;
+                          return v == null ? '–' : Math.round(v * 100) + '%'; ]]]
+                    tap_action:
+                      action: none
+                    styles:
+                      card:
+                        - width: 56px
+                        - border-radius: 20px
+                        - cursor: default
+                  - type: custom:button-card
+                    template: kodi_ls_vol
+                    variables: {vol_entity: media_player.avr}
+                    icon: mdi:plus
+                    tap_action:
+                      action: call-service
+                      service: media_player.volume_up
+                      service_data:
+                        entity_id: media_player.avr

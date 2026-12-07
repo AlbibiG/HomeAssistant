@@ -82,21 +82,7 @@ cards:
           {% endif %}
         {% endfor %}
 
-        {# --- Shared button style --- #}
-        {% set btn_styles = {
-          'card': [
-            {'background-color': 'var(--secondary-background-color)'},
-            {'border-radius': '8px'},
-            {'padding': '6px 12px'},
-            {'height': '80px'}
-          ],
-          'icon': [{'width': '40px'}],
-          'name': [
-            {'font-size': '13px'},
-            {'justify-self': 'center'},
-            {'padding-left': '8px'}
-          ]
-        } %}
+        {# Button styles: popup_action / popup_action_primary in mobile/templates.yaml #}
 
         {# --- Build cards --- #}
         {% set detail_card = {
@@ -130,17 +116,18 @@ cards:
 
         {% set play_card = {
           'type': 'custom:button-card',
+          'template': 'popup_action_primary',
           'name': 'Send to Kodi',
           'icon': 'mdi:play',
           'tap_action': {
             'action': 'call-service',
             'service': 'script.play_media_in_kodi_fenlight'
-          },
-          'styles': btn_styles
+          }
         } %}
 
         {% set queue_card = {
           'type': 'custom:button-card',
+          'template': 'popup_action',
           'name': 'Remove from Queue' if qm.in_queue else 'Add to Queue',
           'icon': 'mdi:playlist-remove' if qm.in_queue else 'mdi:playlist-plus',
           'tap_action': {
@@ -154,13 +141,13 @@ cards:
               'season': season | int(0),
               'episode': episode | int(0)
             }
-          },
-          'styles': btn_styles
+          }
         } %}
 
         {% set episode_name = match.item.episode_name | default('Episode', true) if match.item else 'Episode' %}
         {% set watch_toggle_card = {
           'type': 'custom:button-card',
+          'template': 'popup_action',
           'name': 'Mark as Unwatched' if watched_match.watched else 'Mark as Watched',
           'icon': 'mdi:eye-off' if watched_match.watched else 'mdi:eye-check',
           'tap_action': {
@@ -176,11 +163,16 @@ cards:
               'played_at': '[[[ const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); ]]]',
               'played_utc_offset': '[[[ const m = -new Date().getTimezoneOffset(), a = Math.abs(m), p = n => String(n).padStart(2, "0"); return (m < 0 ? "-" : "+") + p(Math.floor(a / 60)) + ":" + p(a % 60); ]]]'
             }
-          },
-          'styles': btn_styles
+          }
         } %}
 
-        {{ [detail_card, play_card, watch_toggle_card, queue_card] }}
+        {# Send to Kodi full width, then Mark as Watched + Add to Queue side by side #}
+        {{ [detail_card, play_card, {
+          'type': 'grid',
+          'columns': 2,
+          'square': false,
+          'cards': [watch_toggle_card, queue_card]
+        }] }}
   - type: custom:button-card
     color_type: blank-card
     styles:
