@@ -373,6 +373,26 @@ cards:
     - type: custom:bubble-card
       card_type: button
       button_type: state
+      entity: binary_sensor.arr_stack_status
+      name: Arr Stack (VM)
+      icon: mdi:download-network
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.arr_stack_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.arr_stack_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
       entity: binary_sensor.vpn_status
       name: VPN (LXC)
       icon: mdi:vpn
@@ -530,6 +550,46 @@ cards:
           icon: mdi:memory
           show_state: true
           show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.jellyfin_status
+      name: Jellyfin (LXC)
+      icon: mdi:play-box-multiple
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.jellyfin_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.jellyfin_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
+    - type: custom:bubble-card
+      card_type: button
+      button_type: state
+      entity: binary_sensor.ct111_status
+      name: Byparr (LXC)
+      icon: mdi:shield-sync
+      show_state: true
+      styles: |
+        .bubble-icon {
+          color: ${state === 'on' ? 'limegreen' : 'red'} !important;
+        }
+      sub_button:
+        - entity: sensor.ct111_cpu_usage
+          icon: mdi:cpu-64-bit
+          show_state: true
+          show_background: false
+        - entity: sensor.ct111_memory_usage_percentage
+          icon: mdi:memory
+          show_state: true
+          show_background: false
 
 
     # Admin-only: power controls are hidden from every non-admin user.
@@ -625,6 +685,51 @@ cards:
                 confirmation:
                   title: Restart Home Assistant
                   text: Are you sure you want to restart Home Assistant? This dashboard runs on it and will go offline.
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Arr Stack
+          icon: mdi:download-network
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.arr_stack_start
+                confirmation:
+                  title: Start Arr Stack
+                  text: Are you sure you want to start Arr Stack?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.arr_stack_stop
+                confirmation:
+                  title: Stop Arr Stack
+                  text: Are you sure you want to stop Arr Stack?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.arr_stack_restart
+                confirmation:
+                  title: Restart Arr Stack
+                  text: Are you sure you want to restart Arr Stack?
                   confirm_text: Yes, restart
                   dismiss_text: Cancel
         - type: custom:bubble-card
@@ -985,6 +1090,96 @@ cards:
                 confirmation:
                   title: Restart Database
                   text: Are you sure you want to restart Database?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Jellyfin
+          icon: mdi:play-box-multiple
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.jellyfin_start
+                confirmation:
+                  title: Start Jellyfin
+                  text: Are you sure you want to start Jellyfin?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.jellyfin_stop
+                confirmation:
+                  title: Stop Jellyfin
+                  text: Are you sure you want to stop Jellyfin?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.jellyfin_restart
+                confirmation:
+                  title: Restart Jellyfin
+                  text: Are you sure you want to restart Jellyfin?
+                  confirm_text: Yes, restart
+                  dismiss_text: Cancel
+        - type: custom:bubble-card
+          card_type: button
+          button_type: name
+          name: Byparr
+          icon: mdi:shield-sync
+          sub_button:
+            - icon: mdi:play
+              name: Start
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.ct111_start
+                confirmation:
+                  title: Start Byparr
+                  text: Are you sure you want to start Byparr?
+                  confirm_text: Yes, start
+                  dismiss_text: Cancel
+            - icon: mdi:stop
+              name: Stop
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.ct111_stop
+                confirmation:
+                  title: Stop Byparr
+                  text: Are you sure you want to stop Byparr?
+                  confirm_text: Yes, stop
+                  dismiss_text: Cancel
+            - icon: mdi:restart
+              name: Restart
+              show_name: false
+              tap_action:
+                action: call-service
+                service: button.press
+                service_data:
+                  entity_id: button.ct111_restart
+                confirmation:
+                  title: Restart Byparr
+                  text: Are you sure you want to restart Byparr?
                   confirm_text: Yes, restart
                   dismiss_text: Cancel
 

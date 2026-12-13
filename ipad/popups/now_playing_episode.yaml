@@ -1,0 +1,18 @@
+# Episode details opened from the Kodi remote's Episode button. Same content as
+# #episode_popup, but closing it returns to the remote instead of the episode list.
+type: custom:bubble-card
+card_type: pop-up
+hash: '#np_episode_popup'
+name: "Episode"
+popup_style: classic
+icon: mdi:information-outline
+bg_blur: true
+# iPad portrait is above Bubble Card's 768px desktop breakpoint; fill the width
+width_desktop: 92%
+cards:
+  - !include episode_details.yaml
+  - type: custom:button-card
+    color_type: blank-card
+    styles:
+      card:
+        - height: 25px

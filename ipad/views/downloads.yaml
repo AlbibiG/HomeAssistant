@@ -1,0 +1,43 @@
+title: Downloads
+path: downloads
+# iPad layout (layout-card grid). Portrait: one centered column, max 900px.
+# Landscape: full width; the poster grids add columns to fill it.
+type: custom:grid-layout
+layout:
+  padding: 8px 12px 0px 12px
+  grid-gap: 0px
+  place-content: start center
+  grid-template-columns: minmax(0, 900px)
+  mediaquery:
+    "(orientation: landscape)":
+      grid-template-columns: minmax(0, 1fr)
+cards:
+  - !include ../media_navbar.yaml
+  # Tapping a movie poster opens its details. Seasons/episodes pop-ups are
+  # here so "View Seasons & Episodes" in the details works too.
+  - !include ../popups/media.yaml
+  - !include ../popups/seasons.yaml
+  - !include ../popups/episodes.yaml
+  - !include ../popups/episode.yaml
+  - type: vertical-stack
+    cards:
+    - type: custom:button-card
+      name: Downloads
+      styles:
+        card:
+          - background: none
+          - border: none
+          - box-shadow: none
+          - padding: 0px 0px 0px 5%
+          - text-align: left
+        name:
+          - justify-self: start
+          - font-size: 28px
+          - font-weight: 700
+          - color: white
+    - !include downloads_content.yaml
+    - type: custom:button-card
+      color_type: blank-card
+      styles:
+        card:
+          - height: 100px

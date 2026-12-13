@@ -13,6 +13,13 @@ layout:
       grid-template-columns: minmax(0, 1fr)
 cards:
   - !include ../media_navbar.yaml
+  # Details pop-ups for the Kodi remote's Info / Episode buttons. Seasons,
+  # episodes and #episode_popup are here too so "View Seasons & Episodes" works.
+  - !include ../popups/media.yaml
+  - !include ../popups/seasons.yaml
+  - !include ../popups/episodes.yaml
+  - !include ../popups/episode.yaml
+  - !include ../popups/now_playing_episode.yaml
   - type: vertical-stack
     cards:
     - type: custom:button-card

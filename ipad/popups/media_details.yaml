@@ -23,6 +23,26 @@ filter:
     {% endif %}
 
     {% set target_media = tmdb.split(',')[0] if tmdb else '' %}
+
+    {# Radarr / Sonarr status of this item (sensor.media_downloads, library attribute):
+       downloaded, downloading (in the queue), size on disk. #}
+    {% from 'bytes.jinja' import format_bytes %}
+    {% set library_entry = state_attr('sensor.media_downloads', 'library') | default([], true)
+         | selectattr('type', 'eq', target_media_type) | selectattr('media_id', 'eq', target_media | string)
+         | first | default(none) %}
+    {% set is_downloaded = library_entry is not none and library_entry.downloaded %}
+    {% set is_downloading = library_entry is not none and library_entry.downloading %}
+    {% set storage_text = '' %}
+    {% if is_downloading %}
+      {# Same progress as the Downloads view (RDT Client); Radarr / Sonarr report no size for RDT torrents. #}
+      {% set item_torrents = (state_attr('sensor.media_downloads', 'torrents') or []) | selectattr('hash', 'in', library_entry.hashes) | list %}
+      {% set item_progress = (item_torrents | map(attribute='progress') | max) if item_torrents else library_entry.progress %}
+      {% set storage_text = '<b>Downloading:</b> ' ~ item_progress ~ '%' ~ ((' · ' ~ format_bytes(library_entry.size) ~ ' on disk') if library_entry.size > 0 else '') ~ '<br>' %}
+    {% elif is_downloaded %}
+      {% set storage_text = '<b>Size on disk:</b> ' ~ format_bytes(library_entry.size) ~ '<br>' %}
+    {% elif library_entry is not none %}
+      {% set storage_text = '<b>Download:</b> missing, nothing grabbed yet<br>' %}
+    {% endif %}
     {% set watched_sensor = state_attr('sensor.kodi_watched', 'watched') | default([], true) %}
     {% set match_watched = watched_sensor | selectattr('media_id', 'eq', target_media | string) | list %}
     {% set watched_item = match_watched[0] if match_watched | length > 0 else none %}
@@ -45,7 +65,23 @@ filter:
 
     {% set kodi_items = ns.items %}
     
-    {% set all_items = state_attr(search_sensor, 'tv_shows') | default([], true) 
+    {# What Kodi is playing (set by the "Dashboard Poster" automation) comes first,
+       so the remote's Info button works for anything; a matching list or search
+       item later on replaces it. #}
+    {% set now_playing = state_attr('sensor.kodi_now_playing_overview', 'media') %}
+    {# Movies and shows from the Downloads view (Radarr / Sonarr): lowest priority,
+       only title/poster/year. Shows only when a show is selected, so a movie with
+       the same TMDB id isn't mixed up with it. #}
+    {% set downloads = namespace(rows=[]) %}
+    {% for m in (state_attr('sensor.media_downloads', 'movies') or []) if not is_tv %}
+      {% set downloads.rows = downloads.rows + [dict(m, from_downloads=true)] %}
+    {% endfor %}
+    {% for s in (state_attr('sensor.media_downloads', 'shows') or []) if is_tv and s.media_id | default(0) | int(0) > 0 %}
+      {% set downloads.rows = downloads.rows + [{'media_id': s.media_id, 'title': s.title, 'poster': s.poster, 'release_date': s.year | string, 'from_downloads': true}] %}
+    {% endfor %}
+    {% set all_items = downloads.rows
+                + ([now_playing] if now_playing is mapping and now_playing.media_id is defined else [])
+                + state_attr(search_sensor, 'tv_shows') | default([], true)
                 + state_attr(search_sensor, 'movies') | default([], true) 
                 + state_attr(search_sensor, 'lists') | default([], true)
                 + kodi_items %}
@@ -59,6 +95,16 @@ filter:
       {% endif %}
     {% endfor %}
 
+    {# Radarr / Sonarr only give a year and their own poster: use TMDB's poster,
+       full release date and rating (stored by "TMDB: Load Selected Media"), as
+       list and search items have, so the pop-up looks the same for everyone. #}
+    {% if match.item and match.item.from_downloads | default(false) and states('sensor.tmdb_selected_media') == target_media | string %}
+      {% set tmdb_attrs = states.sensor.tmdb_selected_media.attributes %}
+      {% set match.item = dict(match.item,
+           poster=tmdb_attrs.poster | default(match.item.poster, true),
+           release_date=tmdb_attrs.release_date | default(match.item.release_date, true),
+           vote_average=tmdb_attrs.vote_average | default(0, true) | float(0)) %}
+    {% endif %}
     {% set target_title = match.item.title if match.item and match.item.title is defined else 'Unknown Title' %}
     {% set target_release_date = match.item.release_date if match.item and match.item.release_date is defined else '1900-01-01' %}
 
@@ -69,6 +115,9 @@ filter:
       {% set season_total.episodes = season_total.episodes + (season_row.aired_episode_count | default(season_row.episode_count) | default(0, true) | int) %}
     {% endfor %}
 
+    {# Set before the if: the Mark as Watched button below uses it even when the
+       selected item isn't found in any source. #}
+    {% set detail_total_eps = season_total.episodes if is_tv else 0 %}
     {% if match.item %}
       {% set detail_total_eps = season_total.episodes if is_tv else (match.item.episode_count | default(0, true) | int) %}
       {% set poster_progress = '' %}
@@ -117,8 +166,11 @@ filter:
       {% endif %}
       {% set rating_badge = '<span style="position: absolute; top: 6px; right: 6px; z-index: 2; padding: 3px 6px; border-radius: 10px; background: rgba(0,0,0,0.75); color: white; font-size: 11px; font-weight: 700;">★ ' ~ (match.item.vote_average | default(0, true) | round(1) | string) ~ '</span>' if match.item.vote_average | default(0, true) | float > 0 else '' %}
       {% set poster_html = '<div style="position: relative; width: 120px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px;"><img src="' ~ (match.item.poster | default('', true)) ~ '" style="display: block; width: 100%; height: 100%; object-fit: cover;" />' ~ rating_badge ~ poster_progress ~ progress_bar ~ '</div>' %}
-      {% set detail_info = '<div style="width: 100%; min-width: 0; max-width: 100%; overflow-wrap: anywhere;"><h2 style="display: block; max-width: 100%; margin: 0 0 8px 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word;">' ~ (match.item.title | default('Unknown Title', true)) ~ '</h2><p style="margin: 0 0 4px 0; color: var(--secondary-text-color); font-size: 0.8em; line-height: 1.3; white-space: normal; overflow-wrap: anywhere;">' ~ runtime_text ~ remaining_text ~ '<b>Released:</b> ' ~ (match.item.release_date | default('N/A', true)) ~ '</p>' ~ watch_progress ~ '</div>' %}
-      {% set description_html = '<p style="margin: 0; line-height: 1.4; white-space: normal; overflow-wrap: anywhere;">' ~ (match.item.description | default('No overview available.', true)) ~ '</p>' %}
+      {% set detail_info = '<div style="width: 100%; min-width: 0; max-width: 100%; overflow-wrap: anywhere;"><h2 style="display: block; max-width: 100%; margin: 0 0 8px 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word;">' ~ (match.item.title | default('Unknown Title', true)) ~ '</h2><p style="margin: 0 0 4px 0; color: var(--secondary-text-color); font-size: 0.8em; line-height: 1.3; white-space: normal; overflow-wrap: anywhere;">' ~ runtime_text ~ remaining_text ~ storage_text ~ '<b>Released:</b> ' ~ (match.item.release_date | default('N/A', true)) ~ '</p>' ~ watch_progress ~ '</div>' %}
+      {# Items without a description (e.g. from the Downloads view) fall back to the
+         TMDB overview that "TMDB: Load Selected Media" stores for the selected item. #}
+      {% set tmdb_overview = state_attr('sensor.tmdb_selected_media', 'overview') if states('sensor.tmdb_selected_media') == target_media | string else '' %}
+      {% set description_html = '<p style="margin: 0; line-height: 1.4; white-space: normal; overflow-wrap: anywhere;">' ~ (match.item.description | default(tmdb_overview, true) | default('No overview available.', true)) ~ '</p>' %}
     {% else %}
       {% set poster_html = '' %}
       {% set detail_info = '<p>Select a media item from the search results to view its details.</p>' %}
@@ -261,6 +313,81 @@ filter:
       }] %}
     {% else %}
       {% set ns.cards = ns.cards + [watch_toggle_card] %}
+    {% endif %}
+
+    {# Request Download: Radarr (movies) / Sonarr (shows) via script.request_download.
+       Already in Radarr / Sonarr (downloaded, downloading, or still wanted):
+       Remove Download via script.remove_download. #}
+    {% if match.item and (is_movie or is_tv) and library_entry is not none %}
+      {% set request_card = {
+        'type': 'custom:button-card',
+        'template': 'popup_action',
+        'name': 'Remove Download',
+        'icon': 'mdi:delete',
+        'tap_action': {
+          'action': 'call-service',
+          'service': 'script.remove_download',
+          'service_data': {
+            'media_type': target_media_type,
+            'media_id': target_media,
+            'title': target_title
+          },
+          'confirmation': {
+            'text': (('Stop downloading' if is_downloading else 'Remove') ~ ' "' ~ target_title ~ '" and delete its files'
+                    ~ ((' (' ~ format_bytes(library_entry.size) ~ ')') if library_entry.size > 0 else '')
+                    ~ '? It is also removed from ' ~ ('Radarr' if is_movie else 'Sonarr') ~ '.')
+                    if is_downloaded or is_downloading else
+                    ('Remove "' ~ target_title ~ '" from ' ~ ('Radarr' if is_movie else 'Sonarr') ~ '? It is not downloaded yet; ' ~ ('Radarr' if is_movie else 'Sonarr') ~ ' stops looking for it.')
+          }
+        }
+      } %}
+      {% if is_downloaded or is_downloading %}
+        {% set ns.cards = ns.cards + [request_card] %}
+      {% else %}
+        {# Wanted but nothing grabbed yet (Radarr / Sonarr show it as Missing):
+           Search Again (script.request_download searches for items already added) + Remove. #}
+        {% set search_card = {
+          'type': 'custom:button-card',
+          'template': 'popup_action',
+          'name': 'Search Again',
+          'icon': 'mdi:magnify',
+          'tap_action': {
+            'action': 'call-service',
+            'service': 'script.request_download',
+            'service_data': {
+              'media_type': target_media_type,
+              'media_id': target_media,
+              'title': target_title
+            }
+          }
+        } %}
+        {% set ns.cards = ns.cards + [{
+          'type': 'grid',
+          'columns': 2,
+          'square': false,
+          'cards': [search_card, request_card]
+        }] %}
+      {% endif %}
+    {% elif match.item and (is_movie or is_tv) %}
+      {% set request_card = {
+        'type': 'custom:button-card',
+        'template': 'popup_action',
+        'name': 'Request Download',
+        'icon': 'mdi:download',
+        'tap_action': {
+          'action': 'call-service',
+          'service': 'script.request_download',
+          'service_data': {
+            'media_type': target_media_type,
+            'media_id': target_media,
+            'title': target_title
+          },
+          'confirmation': {
+            'text': 'Send "' ~ target_title ~ '" to ' ~ ('Radarr' if is_movie else 'Sonarr') ~ '?'
+          }
+        }
+      } %}
+      {% set ns.cards = ns.cards + [request_card] %}
     {% endif %}
 
     {% if kodi_dict %}

@@ -7,7 +7,7 @@ card_mod:
       /* iPad: centered and capped so the icons don't spread across the screen */
       left: 0 !important;
       right: 0 !important;
-      width: min(90%, 560px) !important;
+      width: min(90%, 680px) !important;
       height: 70px !important;
       background: transparent !important; /* Make main card transparent */
       z-index: 1000 !important;
@@ -29,7 +29,7 @@ card_mod:
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35) !important;
       
       /* The Mask only applies to this background layer */
-      -webkit-mask-image: radial-gradient(circle at 12% 50%, transparent 44px, black 45px);
+      -webkit-mask-image: radial-gradient(circle at 10% 50%, transparent 44px, black 45px);
       z-index: -1;
     }
 card:
@@ -86,3 +86,12 @@ card:
       tap_action:
         action: navigate
         navigation_path: media_search_results
+    - type: custom:button-card
+      template: nav_button_style
+      icon: mdi:download
+      name: Downloads
+      variables:
+        path: downloads
+      tap_action:
+        action: navigate
+        navigation_path: downloads
