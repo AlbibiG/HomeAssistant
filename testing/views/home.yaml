@@ -1,5 +1,11 @@
 title: Home
 path: home
+# iPhone: one full-width column (masonry layout, max_cols 1).
+type: custom:masonry-layout
+layout:
+  max_cols: 1
+  max_width: 900
+  padding: 4px 10px 0px 10px
 background:
   image: "/local/images/minion-wallpaper.jpg"
   size: cover
@@ -85,7 +91,7 @@ cards:
           - overflow: visible
         name:
           - justify-self: start
-          - font-size: 26px
+          - font-size: 24px
           - font-weight: 800
           - letter-spacing: -0.5px
           - color: white
@@ -169,10 +175,7 @@ cards:
     card_type: separator
     name: Room Controls
     icon: mdi:home
-    styles: |
-      ha-card {
-        margin-top: -16px !important;
-      }
+    styles: &separator_styles |
       .bubble-line {
         background: linear-gradient(90deg, rgba(255,255,255,0.7), rgba(255,255,255,0)) !important;
         height: 2px !important;
@@ -192,831 +195,948 @@ cards:
         filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
       }
 
-  # ── Living Room: full-width tile ──
-  #   [icon  Living Room]        [light][vacuum][fan]
-  #   temp · humidity · power
-  - type: custom:mod-card
-    card_mod:
-      style: |
-        ha-card {
-          padding: 10px 12px;
-          background: rgba(96, 107, 153, 0.60);
-          backdrop-filter: blur(18px) saturate(140%);
-          -webkit-backdrop-filter: blur(18px) saturate(140%);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          border-radius: 22px;
-          box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-        }
-    card:
-      type: custom:layout-card
-      layout_type: custom:grid-layout
-      layout:
-        grid-template-columns: 1fr 168px
-        grid-template-areas: |
-          "header actions"
-          "sensors sensors"
-        grid-gap: 0px
-        margin: 0px
-        padding: 0px
-        align-items: center
-      cards:
-        - type: custom:bubble-card
-          card_type: button
-          button_type: name
-          name: Living Room
-          icon: mdi:sofa
-          view_layout:
-            grid-area: header
-          styles: &room_header_styles |
-            .bubble-container, .bubble-button-card-container, .bubble-button-container {
-              background: none !important;
-              border: none !important;
-              box-shadow: none !important;
+  # ── Room tiles: one column ──
+  # Each tile fills its grid cell (height: 100%) so tiles always
+  # match in height when placed side by side.
+  - type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      margin: 0px
+      padding: 0px
+      card_margin: 0px
+      grid-gap: 8px
+      grid-template-columns: minmax(0, 1fr)
+    cards:
+      # ── Living Room: full-width tile ──
+      #   [icon  Living Room]        [light][vacuum][fan]
+      #   temp · humidity · power
+      - type: custom:mod-card
+        card_mod:
+          style: |
+            :host {
+              display: block;
+              height: 100%;
             }
-            .bubble-icon-container {
-              width: 40px !important;
-              height: 40px !important;
-              min-width: 40px !important;
-              background: rgba(255, 255, 255, 0.18) !important;
-              border: 1px solid rgba(255, 255, 255, 0.22);
-              border-radius: 14px !important;
-            }
-            .bubble-icon {
-              --mdc-icon-size: 22px !important;
-              color: white !important;
-            }
-            .bubble-name {
-              color: white !important;
-              font-size: 16px !important;
-              font-weight: 700 !important;
-              letter-spacing: 0.2px;
-            }
-        - type: custom:bubble-card
-          card_type: sub-buttons
-          hide_main_background: true
-          button_type: switch
-          view_layout:
-            grid-area: actions
-          styles: |
-            .bubble-sub-button {
-              background: rgba(255, 255, 255, 0.12) !important;
-              border: 1px solid rgba(255, 255, 255, 0.20);
-              border-radius: 14px !important;
-              width: 44px !important;
-              min-width: 44px !important;
-              max-width: 44px !important;
-              height: 44px !important;
-              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-            } .bubble-sub-button ha-icon {
-              --mdc-icon-size: 22px !important;
-              filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
-            }
-            .bubble-sub-button:nth-child(1) .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const state = hass.states['light.hue_and_other']?.state;
-                  const colors = {
-                    'on': 'yellow',
-                    'off': 'grey'
-                  };
-                  return colors[state] || '#9c9fa1';
-                })()
-              } !important;
-            }
-            .bubble-sub-button:nth-child(2) .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const queue_state = hass.states['input_text.rocky_queue']?.state;
-                  const my_room_ids = ['1', '99'];
-
-                  if (!queue_state || ['','unknown','unavailable'].includes(queue_state)) {
-                    return '#9c9fa1';
-                  }
-
-                  const queue_array = queue_state.split(';');
-
-                  const ids_in_queue = queue_array.map(run => run.split(',')[0]);
-
-                  const current_run_id = ids_in_queue[0];
-
-                  if (my_room_ids.includes(current_run_id)) {
-                    return 'green'; // One of my rooms is currently cleaning
-                  }
-
-                  const is_queued = my_room_ids.some(id => ids_in_queue.includes(id));
-                  if (is_queued) {
-                    return 'yellow'; // One of my rooms is waiting in the queue
-                  }
-
-                  return '#9c9fa1'; // None of my rooms are active or queued
-                })()
-              } !important;
-            }
-            .bubble-sub-button:nth-child(3) .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const state = hass.states['switch.box_fan_with_filter']?.state;
-                  const colors = {
-                    'on': 'dodgerblue',
-                    'off': 'grey'
-                  };
-                  return colors[state] || '#9c9fa1';
-                })()
-              } !important;
-            }
-          sub_button:
-            bottom:
-              - group:
-                  - entity: light.hue_and_other
-                    show_background: false
-                    show_icon: true
-                    show_state: false
-                    tap_action:
-                      action: perform-action
-                      perform_action: script.toggle_light_or_trigger_living_lights
-                  - icon: mdi:robot-vacuum
-                    tap_action:
-                      confirmation:
-                        title: Clean Living Room
-                        text: >-
-                          Are you sure you want to clean the living
-                          room?
-                        confirm_text: Yes, clean
-                        dismiss_text: No, cancel
-                      action: call-service
-                      service: script.rocky_add_to_queue
-                      service_data:
-                        room_id: 1
-                  - entity: switch.box_fan_with_filter
-                    show_background: false
-                    show_icon: true
-                    icon: mdi:air-filter
-                    show_state: false
-                    tap_action:
-                      action: toggle
-                justify_content: end
-        - type: custom:bubble-card
-          card_type: sub-buttons
-          hide_main_background: true
-          button_type: switch
-          view_layout:
-            grid-area: sensors
-          styles: >
-            .bubble-sub-button {
-              background: none !important;
-              border: none !important;
-              width: auto !important;
-              min-width: 0 !important;
-              height: 22px !important;
-              align-items: center !important;
-              padding: 0 !important;
-              gap: 6px;
-            } .bubble-container {
-              height: 22px !important;
-              overflow: visible !important;
-            } .bubble-sub-button-bottom-container {
-              margin: 0 !important;
-              top: 0 !important;
-              bottom: 0 !important;
-              align-items: center !important;
-              width: calc(100% - 8px) !important;
-            } .bubble-sub-button-icon {
-              display: flex !important;
-              align-items: center !important;
-              margin: 0 !important;
-            } .bubble-sub-button ha-icon {
-              --mdc-icon-size: 20px !important;
-            } .bubble-sub-button-name-container {
-              color: white !important;
-              font-size: 15px !important;
-              font-weight: 600 !important;
-            } .bubble-sub-button:nth-child(1)
-            .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const state = hass.states['sensor.thermometer_living_temperature']?.state;
-
-                  if (!state || state === 'unknown' || state === 'unavailable') {
-                    return '#9c9fa1';
-                  }
-
-                  const temp = parseFloat(state);
-
-                  if (temp > 80) {
-                    return 'yellow';
-                  } else if (temp < 60) {
-                    return 'blue';
-                  } else {
-                    return 'green';
-                  }
-                })()
-              } !important;
-            } .bubble-sub-button:nth-child(2)
-            .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const current_h = parseFloat(hass.states['sensor.thermometer_living_humidity']?.state);
-                  const max_h = parseFloat(hass.states['input_number.humidity_maximum']?.state);
-                  const min_h = parseFloat(hass.states['input_number.humidity_minimum']?.state);
-
-                  // Safety check for invalid data
-                  if (isNaN(current_h) || isNaN(max_h) || isNaN(min_h)) {
-                    return '#9c9fa1';
-                  }
-
-                  // Logic: Yellow if out of bounds, Green if within range
-                  if (current_h > max_h || current_h < min_h) {
-                    return 'yellow';
-                  } else {
-                    return 'green';
-                  }
-                })()
-              } !important;
-            } .bubble-sub-button:nth-child(3)
-            .bubble-sub-button-icon {
-              color: yellow !important;
-            }
-          sub_button:
-            bottom:
-              - group:
-                  - entity: sensor.thermometer_living_temperature
-                    show_state: true
-                    show_background: false
-                    show_icon: true
-                  - entity: sensor.thermometer_living_humidity
-                    show_state: true
-                    show_background: false
-                    show_icon: true
-                  - entity: sensor.power_total_current
-                    show_state: true
-                    show_background: false
-                    show_icon: true
-                justify_content: start
-
-  # ── Bedroom: full-width tile (same layout as Living Room) ──
-  #   [icon  Bedroom]                   [lamp][vacuum]
-  #   temp · humidity
-  - type: custom:mod-card
-    card_mod:
-      style: |
-        ha-card {
-          padding: 10px 12px;
-          background: rgba(87, 105, 91, 0.60);
-          backdrop-filter: blur(18px) saturate(140%);
-          -webkit-backdrop-filter: blur(18px) saturate(140%);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          border-radius: 22px;
-          box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-        }
-    card:
-      type: custom:layout-card
-      layout_type: custom:grid-layout
-      layout:
-        grid-template-columns: 1fr 116px
-        grid-template-areas: |
-          "header actions"
-          "sensors sensors"
-        grid-gap: 0px
-        margin: 0px
-        padding: 0px
-        align-items: center
-      cards:
-        - type: custom:bubble-card
-          card_type: button
-          button_type: name
-          name: Bedroom
-          icon: mdi:bed
-          view_layout:
-            grid-area: header
-          styles: *room_header_styles
-        - type: custom:bubble-card
-          card_type: sub-buttons
-          hide_main_background: true
-          button_type: switch
-          view_layout:
-            grid-area: actions
-          styles: |
-            .bubble-sub-button {
-              background: rgba(255, 255, 255, 0.12) !important;
-              border: 1px solid rgba(255, 255, 255, 0.20);
-              border-radius: 14px !important;
-              width: 44px !important;
-              min-width: 44px !important;
-              max-width: 44px !important;
-              height: 44px !important;
-              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-            } .bubble-sub-button ha-icon {
-              --mdc-icon-size: 22px !important;
-              filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
-            }
-            .bubble-sub-button:nth-child(1) .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const state = hass.states['light.light_bed_lamp']?.state;
-                  const colors = {
-                    'on': 'yellow',
-                    'off': 'grey'
-                  };
-                  return colors[state] || 'grey';
-                })()
-              } !important;
-            }
-            .bubble-sub-button:nth-child(2) .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const queue_state = hass.states['input_text.rocky_queue']?.state;
-                  const my_room_ids = ['2', '99'];
-
-                  if (!queue_state || ['','unknown','unavailable'].includes(queue_state)) {
-                    return '#9c9fa1';
-                  }
-
-                  const queue_array = queue_state.split(';');
-
-                  const ids_in_queue = queue_array.map(run => run.split(',')[0]);
-
-                  const current_run_id = ids_in_queue[0];
-
-                  if (my_room_ids.includes(current_run_id)) {
-                    return 'green'; // One of my rooms is currently cleaning
-                  }
-
-                  const is_queued = my_room_ids.some(id => ids_in_queue.includes(id));
-                  if (is_queued) {
-                    return 'yellow'; // One of my rooms is waiting in the queue
-                  }
-
-                  return '#9c9fa1'; // None of my rooms are active or queued
-                })()
-              } !important;
-            }
-          sub_button:
-            bottom:
-              - group:
-                  - entity: light.light_bed_lamp
-                    show_background: false
-                    show_icon: true
-                    show_state: false
-                    tap_action:
-                      action: toggle
-                  - icon: mdi:robot-vacuum
-                    tap_action:
-                      confirmation:
-                        title: Clean Bedroom Room
-                        text: Are you sure you want to clean the bedroom?
-                        confirm_text: Yes, clean
-                        dismiss_text: No, cancel
-                      action: call-service
-                      service: script.rocky_add_to_queue
-                      service_data:
-                        room_id: 2
-                justify_content: end
-        - type: custom:bubble-card
-          card_type: sub-buttons
-          hide_main_background: true
-          button_type: switch
-          view_layout:
-            grid-area: sensors
-          styles: >
-            .bubble-sub-button {
-              background: none !important;
-              border: none !important;
-              width: auto !important;
-              min-width: 0 !important;
-              height: 22px !important;
-              align-items: center !important;
-              padding: 0 !important;
-              gap: 6px;
-            } .bubble-container {
-              height: 22px !important;
-              overflow: visible !important;
-            } .bubble-sub-button-bottom-container {
-              margin: 0 !important;
-              top: 0 !important;
-              bottom: 0 !important;
-              align-items: center !important;
-              width: calc(100% - 8px) !important;
-            } .bubble-sub-button-icon {
-              display: flex !important;
-              align-items: center !important;
-              margin: 0 !important;
-            } .bubble-sub-button ha-icon {
-              --mdc-icon-size: 20px !important;
-            } .bubble-sub-button-name-container {
-              color: white !important;
-              font-size: 15px !important;
-              font-weight: 600 !important;
-            } .bubble-sub-button:nth-child(1)
-            .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const state = hass.states['sensor.thermometer_bedroom_temperature']?.state;
-
-                  if (!state || state === 'unknown' || state === 'unavailable') {
-                    return '#9c9fa1';
-                  }
-
-                  const temp = parseFloat(state);
-
-                  if (temp > 80) {
-                    return 'yellow';
-                  } else if (temp < 60) {
-                    return 'blue';
-                  } else {
-                    return 'green';
-                  }
-                })()
-              } !important;
-            } .bubble-sub-button:nth-child(2)
-            .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const current_h = parseFloat(hass.states['sensor.thermometer_bedroom_humidity']?.state);
-                  const max_h = parseFloat(hass.states['input_number.humidity_maximum']?.state);
-                  const min_h = parseFloat(hass.states['input_number.humidity_minimum']?.state);
-
-                  // Safety check for invalid data
-                  if (isNaN(current_h) || isNaN(max_h) || isNaN(min_h)) {
-                    return '#9c9fa1';
-                  }
-
-                  // Logic: Yellow if out of bounds, Green if within range
-                  if (current_h > max_h || current_h < min_h) {
-                    return 'yellow';
-                  } else {
-                    return 'green';
-                  }
-                })()
-              } !important;
-            }
-          sub_button:
-            bottom:
-              - group:
-                  - entity: sensor.thermometer_bedroom_temperature
-                    show_state: true
-                    show_background: false
-                    show_icon: true
-                  - entity: sensor.thermometer_bedroom_humidity
-                    show_state: true
-                    show_background: false
-                    show_icon: true
-                justify_content: start
-
-  # ── Bathroom: full-width tile (same layout as Bedroom) ──
-  #   [icon  Bathroom]                        [vacuum]
-  #   temp · humidity
-  - type: custom:mod-card
-    card_mod:
-      style: |
-        ha-card {
-          padding: 10px 12px;
-          background: rgba(115, 147, 179, 0.60);
-          backdrop-filter: blur(18px) saturate(140%);
-          -webkit-backdrop-filter: blur(18px) saturate(140%);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          border-radius: 22px;
-          box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-        }
-    card:
-      type: custom:layout-card
-      layout_type: custom:grid-layout
-      layout:
-        grid-template-columns: 1fr 68px
-        grid-template-areas: |
-          "header actions"
-          "sensors sensors"
-        grid-gap: 0px
-        margin: 0px
-        padding: 0px
-        align-items: center
-      cards:
-        - type: custom:bubble-card
-          card_type: button
-          button_type: name
-          name: Bathroom
-          icon: mdi:shower
-          view_layout:
-            grid-area: header
-          styles: *room_header_styles
-        - type: custom:bubble-card
-          view_layout:
-            grid-area: actions
-          card_type: sub-buttons
-          hide_main_background: true
-          button_type: switch
-          styles: |
-            .bubble-sub-button {
-              background: rgba(255, 255, 255, 0.12) !important;
-              border: 1px solid rgba(255, 255, 255, 0.20);
-              border-radius: 14px !important;
-              width: 44px !important;
-              min-width: 44px !important;
-              max-width: 44px !important;
-              height: 44px !important;
-              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-            } .bubble-sub-button ha-icon {
-              --mdc-icon-size: 22px !important;
-              filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
-            }
-            .bubble-sub-button:nth-child(1) .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const queue_state = hass.states['input_text.rocky_queue']?.state;
-                  const my_room_ids = ['3', '99'];
-
-                  if (!queue_state || ['','unknown','unavailable'].includes(queue_state)) {
-                    return '#9c9fa1';
-                  }
-
-                  const queue_array = queue_state.split(';');
-
-                  const ids_in_queue = queue_array.map(run => run.split(',')[0]);
-
-                  const current_run_id = ids_in_queue[0];
-
-                  if (my_room_ids.includes(current_run_id)) {
-                    return 'green'; // One of my rooms is currently cleaning
-                  }
-
-                  const is_queued = my_room_ids.some(id => ids_in_queue.includes(id));
-                  if (is_queued) {
-                    return 'yellow'; // One of my rooms is waiting in the queue
-                  }
-
-                  return '#9c9fa1'; // None of my rooms are active or queued
-                })()
-              } !important;
-            }
-          sub_button:
-            bottom:
-              - group:
-                  - icon: mdi:robot-vacuum
-                    tap_action:
-                      confirmation:
-                        title: Clean Bathroom
-                        text: Are you sure you want to clean the bathroom?
-                        confirm_text: Yes, clean
-                        dismiss_text: No, cancel
-                      action: call-service
-                      service: script.rocky_add_to_queue
-                      service_data:
-                        room_id: 3
-                justify_content: end
-        - type: custom:bubble-card
-          view_layout:
-            grid-area: sensors
-          card_type: sub-buttons
-          hide_main_background: true
-          button_type: switch
-          styles: >
-            .bubble-sub-button {
-              background: none !important;
-              border: none !important;
-              width: auto !important;
-              min-width: 0 !important;
-              height: 22px !important;
-              align-items: center !important;
-              padding: 0 !important;
-              gap: 6px;
-            } .bubble-container {
-              height: 22px !important;
-              overflow: visible !important;
-            } .bubble-sub-button-bottom-container {
-              margin: 0 !important;
-              top: 0 !important;
-              bottom: 0 !important;
-              align-items: center !important;
-              width: calc(100% - 8px) !important;
-            } .bubble-sub-button-icon {
-              display: flex !important;
-              align-items: center !important;
-              margin: 0 !important;
-            } .bubble-sub-button ha-icon {
-              --mdc-icon-size: 20px !important;
-            } .bubble-sub-button-name-container {
-              color: white !important;
-              font-size: 15px !important;
-              font-weight: 600 !important;
-            } .bubble-sub-button:nth-child(1)
-            .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const state = hass.states['sensor.thermometer_bathroom_temperature']?.state;
-
-                  if (!state || state === 'unknown' || state === 'unavailable') {
-                    return '#9c9fa1';
-                  }
-
-                  const temp = parseFloat(state);
-
-                  if (temp > 80) {
-                    return 'yellow';
-                  } else if (temp < 60) {
-                    return 'blue';
-                  } else {
-                    return 'green';
-                  }
-                })()
-              } !important;
-            } .bubble-sub-button:nth-child(2)
-            .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const current_h = parseFloat(hass.states['sensor.thermometer_bathroom_humidity']?.state);
-                  const max_h = parseFloat(hass.states['input_number.humidity_maximum']?.state);
-                  const min_h = parseFloat(hass.states['input_number.humidity_minimum']?.state);
-
-                  // Safety check for invalid data
-                  if (isNaN(current_h) || isNaN(max_h) || isNaN(min_h)) {
-                    return '#9c9fa1';
-                  }
-
-                  // Logic: Yellow if out of bounds, Green if within range
-                  if (current_h > max_h || current_h < min_h) {
-                    return 'yellow';
-                  } else {
-                    return 'green';
-                  }
-                })()
-              } !important;
-            }
-          sub_button:
-            bottom:
-              - group:
-                  - entity: sensor.thermometer_bathroom_temperature
-                    show_state: true
-                    show_background: false
-                    show_icon: true
-                  - entity: sensor.thermometer_bathroom_humidity
-                    show_state: true
-                    show_background: false
-                    show_icon: true
-                justify_content: end
-
-  # ── Kitchen: full-width tile (same layout as Bedroom; no sensors) ──
-  #   [icon  Kitchen]                         [vacuum]
-  - type: custom:mod-card
-    card_mod:
-      style: |
-        ha-card {
-          padding: 10px 12px;
-          background: rgba(73, 33, 33, 0.60);
-          backdrop-filter: blur(18px) saturate(140%);
-          -webkit-backdrop-filter: blur(18px) saturate(140%);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          border-radius: 22px;
-          box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-        }
-    card:
-      type: custom:layout-card
-      layout_type: custom:grid-layout
-      layout:
-        grid-template-columns: 1fr 68px
-        grid-template-areas: '"header actions"'
-        grid-gap: 0px
-        margin: 0px
-        padding: 0px
-        align-items: center
-      cards:
-        - type: custom:bubble-card
-          card_type: button
-          button_type: name
-          name: Kitchen
-          icon: mdi:silverware-fork-knife
-          view_layout:
-            grid-area: header
-          styles: |
             ha-card {
-              margin: 0 !important;
+              height: 100%;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              padding: 10px 12px;
+              background: rgba(96, 107, 153, 0.60);
+              backdrop-filter: blur(18px) saturate(140%);
+              -webkit-backdrop-filter: blur(18px) saturate(140%);
+              border: 1px solid rgba(255, 255, 255, 0.16);
+              border-radius: 22px;
+              box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
             }
-            .bubble-container, .bubble-button-card-container, .bubble-button-container {
-              background: none !important;
-              border: none !important;
-              box-shadow: none !important;
-              height: 52px !important;
+        card:
+          type: custom:layout-card
+          layout_type: custom:grid-layout
+          layout:
+            grid-template-columns: 1fr 168px
+            grid-template-areas: |
+              "header actions"
+              "sensors sensors"
+            grid-gap: 0px
+            margin: 0px
+            padding: 0px
+            align-items: center
+          cards:
+            - type: custom:bubble-card
+              card_type: button
+              button_type: name
+              name: Living Room
+              scrolling_effect: false
+              icon: mdi:sofa
+              view_layout:
+                grid-area: header
+              styles: &room_header_styles |
+                .bubble-container, .bubble-button-card-container, .bubble-button-container {
+                  background: none !important;
+                  border: none !important;
+                  box-shadow: none !important;
+                }
+                .bubble-icon-container {
+                  width: 40px !important;
+                  height: 40px !important;
+                  min-width: 40px !important;
+                  background: rgba(255, 255, 255, 0.18) !important;
+                  border: 1px solid rgba(255, 255, 255, 0.22);
+                  border-radius: 14px !important;
+                }
+                .bubble-icon {
+                  --mdc-icon-size: 22px !important;
+                  color: white !important;
+                }
+                .bubble-name {
+                  color: white !important;
+                  font-size: 15px !important;
+                  font-weight: 700 !important;
+                  letter-spacing: 0px;
+                  /* One line: no scrolling (scrolling_effect: false) and no wrapping */
+                  white-space: nowrap !important;
+                  display: block !important;
+                  -webkit-line-clamp: unset !important;
+                  overflow: hidden !important;
+                  text-overflow: ellipsis !important;
+                }
+                /* Give the name the 16px Bubble Card reserves on its right */
+                .bubble-name-container {
+                  margin-inline-end: 0px !important;
+                }
+            - type: custom:bubble-card
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              view_layout:
+                grid-area: actions
+              styles: |
+                .bubble-sub-button {
+                  background: rgba(255, 255, 255, 0.12) !important;
+                  border: 1px solid rgba(255, 255, 255, 0.20);
+                  border-radius: 14px !important;
+                  width: 44px !important;
+                  min-width: 44px !important;
+                  max-width: 44px !important;
+                  height: 44px !important;
+                  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 22px !important;
+                  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
+                }
+                .bubble-sub-button:nth-child(1) .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const state = hass.states['light.hue_and_other']?.state;
+                      const colors = {
+                        'on': 'yellow',
+                        'off': 'grey'
+                      };
+                      return colors[state] || '#9c9fa1';
+                    })()
+                  } !important;
+                }
+                .bubble-sub-button:nth-child(2) .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const queue_state = hass.states['input_text.rocky_queue']?.state;
+                      const my_room_ids = ['1', '99'];
+
+                      if (!queue_state || ['','unknown','unavailable'].includes(queue_state)) {
+                        return '#9c9fa1';
+                      }
+
+                      const queue_array = queue_state.split(';');
+
+                      const ids_in_queue = queue_array.map(run => run.split(',')[0]);
+
+                      const current_run_id = ids_in_queue[0];
+
+                      if (my_room_ids.includes(current_run_id)) {
+                        return 'green'; // One of my rooms is currently cleaning
+                      }
+
+                      const is_queued = my_room_ids.some(id => ids_in_queue.includes(id));
+                      if (is_queued) {
+                        return 'yellow'; // One of my rooms is waiting in the queue
+                      }
+
+                      return '#9c9fa1'; // None of my rooms are active or queued
+                    })()
+                  } !important;
+                }
+                .bubble-sub-button:nth-child(3) .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const state = hass.states['switch.box_fan_with_filter']?.state;
+                      const colors = {
+                        'on': 'var(--primary-color)',
+                        'off': 'grey'
+                      };
+                      return colors[state] || '#9c9fa1';
+                    })()
+                  } !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      - entity: light.hue_and_other
+                        show_background: false
+                        show_icon: true
+                        show_state: false
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.toggle_light_or_trigger_living_lights
+                      - icon: mdi:robot-vacuum
+                        tap_action:
+                          confirmation:
+                            title: Clean Living Room
+                            text: >-
+                              Are you sure you want to clean the living
+                              room?
+                            confirm_text: Yes, clean
+                            dismiss_text: No, cancel
+                          action: call-service
+                          service: script.rocky_add_to_queue
+                          service_data:
+                            room_id: 1
+                      - entity: switch.box_fan_with_filter
+                        show_background: false
+                        show_icon: true
+                        icon: mdi:air-filter
+                        show_state: false
+                        tap_action:
+                          action: toggle
+                    justify_content: end
+            - type: custom:bubble-card
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              view_layout:
+                grid-area: sensors
+              styles: >
+                .bubble-sub-button {
+                  background: none !important;
+                  border: none !important;
+                  width: auto !important;
+                  min-width: 0 !important;
+                  height: 22px !important;
+                  align-items: center !important;
+                  padding: 0 !important;
+                  gap: 6px;
+                } .bubble-container {
+                  height: 22px !important;
+                  overflow: visible !important;
+                } .bubble-sub-button-bottom-container {
+                  margin: 0 !important;
+                  top: 0 !important;
+                  bottom: 0 !important;
+                  align-items: center !important;
+                  width: calc(100% - 8px) !important;
+                } .bubble-sub-button-icon {
+                  display: flex !important;
+                  align-items: center !important;
+                  margin: 0 !important;
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 20px !important;
+                } .bubble-sub-button-name-container {
+                  color: white !important;
+                  font-size: 15px !important;
+                  font-weight: 600 !important;
+                } .bubble-sub-button:nth-child(1)
+                .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const state = hass.states['sensor.thermometer_living_temperature']?.state;
+
+                      if (!state || state === 'unknown' || state === 'unavailable') {
+                        return '#9c9fa1';
+                      }
+
+                      const temp = parseFloat(state);
+
+                      if (temp > 80) {
+                        return 'yellow';
+                      } else if (temp < 60) {
+                        return 'blue';
+                      } else {
+                        return 'green';
+                      }
+                    })()
+                  } !important;
+                } .bubble-sub-button:nth-child(2)
+                .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const current_h = parseFloat(hass.states['sensor.thermometer_living_humidity']?.state);
+                      const max_h = parseFloat(hass.states['input_number.humidity_maximum']?.state);
+                      const min_h = parseFloat(hass.states['input_number.humidity_minimum']?.state);
+
+                      // Safety check for invalid data
+                      if (isNaN(current_h) || isNaN(max_h) || isNaN(min_h)) {
+                        return '#9c9fa1';
+                      }
+
+                      // Logic: Yellow if out of bounds, Green if within range
+                      if (current_h > max_h || current_h < min_h) {
+                        return 'yellow';
+                      } else {
+                        return 'green';
+                      }
+                    })()
+                  } !important;
+                } .bubble-sub-button:nth-child(3)
+                .bubble-sub-button-icon {
+                  color: yellow !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      - entity: sensor.thermometer_living_temperature
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                      - entity: sensor.thermometer_living_humidity
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                      # Living Room power: sum of every power monitor in the room
+                      - entity: sensor.living_room_power
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                    justify_content: start
+
+      # ── Bedroom: full-width tile (same layout as Living Room) ──
+      #   [icon  Bedroom]                   [lamp][vacuum]
+      #   temp · humidity · power (3D printer plug)
+      - type: custom:mod-card
+        card_mod:
+          style: |
+            :host {
+              display: block;
+              height: 100%;
             }
-            .bubble-icon-container {
-              width: 40px !important;
-              height: 40px !important;
-              min-width: 40px !important;
-              background: rgba(255, 255, 255, 0.18) !important;
-              border: 1px solid rgba(255, 255, 255, 0.22);
-              border-radius: 14px !important;
-            }
-            .bubble-icon {
-              --mdc-icon-size: 22px !important;
-              color: white !important;
-            }
-            .bubble-name {
-              color: white !important;
-              font-size: 16px !important;
-              font-weight: 700 !important;
-              letter-spacing: 0.2px;
-            }
-        - type: custom:bubble-card
-          view_layout:
-            grid-area: actions
-          card_type: sub-buttons
-          hide_main_background: true
-          button_type: switch
-          styles: |
-            /* Centre the button vertically in a 52px row, level with the header */
             ha-card {
-              margin: 0 !important;
+              height: 100%;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              padding: 10px 12px;
+              background: rgba(87, 105, 91, 0.60);
+              backdrop-filter: blur(18px) saturate(140%);
+              -webkit-backdrop-filter: blur(18px) saturate(140%);
+              border: 1px solid rgba(255, 255, 255, 0.16);
+              border-radius: 22px;
+              box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
             }
-            .bubble-container {
-              height: 52px !important;
-              overflow: visible !important;
+        card:
+          type: custom:layout-card
+          layout_type: custom:grid-layout
+          layout:
+            grid-template-columns: 1fr 116px
+            grid-template-areas: |
+              "header actions"
+              "sensors sensors"
+            grid-gap: 0px
+            margin: 0px
+            padding: 0px
+            align-items: center
+          cards:
+            - type: custom:bubble-card
+              card_type: button
+              button_type: name
+              name: Bedroom
+              scrolling_effect: false
+              icon: mdi:bed
+              view_layout:
+                grid-area: header
+              styles: *room_header_styles
+            - type: custom:bubble-card
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              view_layout:
+                grid-area: actions
+              styles: |
+                .bubble-sub-button {
+                  background: rgba(255, 255, 255, 0.12) !important;
+                  border: 1px solid rgba(255, 255, 255, 0.20);
+                  border-radius: 14px !important;
+                  width: 44px !important;
+                  min-width: 44px !important;
+                  max-width: 44px !important;
+                  height: 44px !important;
+                  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 22px !important;
+                  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
+                }
+                .bubble-sub-button:nth-child(1) .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const state = hass.states['light.light_bed_lamp']?.state;
+                      const colors = {
+                        'on': 'yellow',
+                        'off': 'grey'
+                      };
+                      return colors[state] || 'grey';
+                    })()
+                  } !important;
+                }
+                .bubble-sub-button:nth-child(2) .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const queue_state = hass.states['input_text.rocky_queue']?.state;
+                      const my_room_ids = ['2', '99'];
+
+                      if (!queue_state || ['','unknown','unavailable'].includes(queue_state)) {
+                        return '#9c9fa1';
+                      }
+
+                      const queue_array = queue_state.split(';');
+
+                      const ids_in_queue = queue_array.map(run => run.split(',')[0]);
+
+                      const current_run_id = ids_in_queue[0];
+
+                      if (my_room_ids.includes(current_run_id)) {
+                        return 'green'; // One of my rooms is currently cleaning
+                      }
+
+                      const is_queued = my_room_ids.some(id => ids_in_queue.includes(id));
+                      if (is_queued) {
+                        return 'yellow'; // One of my rooms is waiting in the queue
+                      }
+
+                      return '#9c9fa1'; // None of my rooms are active or queued
+                    })()
+                  } !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      - entity: light.light_bed_lamp
+                        show_background: false
+                        show_icon: true
+                        show_state: false
+                        tap_action:
+                          action: toggle
+                      - icon: mdi:robot-vacuum
+                        tap_action:
+                          confirmation:
+                            title: Clean Bedroom Room
+                            text: Are you sure you want to clean the bedroom?
+                            confirm_text: Yes, clean
+                            dismiss_text: No, cancel
+                          action: call-service
+                          service: script.rocky_add_to_queue
+                          service_data:
+                            room_id: 2
+                    justify_content: end
+            - type: custom:bubble-card
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              view_layout:
+                grid-area: sensors
+              styles: >
+                .bubble-sub-button {
+                  background: none !important;
+                  border: none !important;
+                  width: auto !important;
+                  min-width: 0 !important;
+                  height: 22px !important;
+                  align-items: center !important;
+                  padding: 0 !important;
+                  gap: 6px;
+                } .bubble-container {
+                  height: 22px !important;
+                  overflow: visible !important;
+                } .bubble-sub-button-bottom-container {
+                  margin: 0 !important;
+                  top: 0 !important;
+                  bottom: 0 !important;
+                  align-items: center !important;
+                  width: calc(100% - 8px) !important;
+                } .bubble-sub-button-icon {
+                  display: flex !important;
+                  align-items: center !important;
+                  margin: 0 !important;
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 20px !important;
+                } .bubble-sub-button-name-container {
+                  color: white !important;
+                  font-size: 15px !important;
+                  font-weight: 600 !important;
+                } .bubble-sub-button:nth-child(1)
+                .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const state = hass.states['sensor.thermometer_bedroom_temperature']?.state;
+
+                      if (!state || state === 'unknown' || state === 'unavailable') {
+                        return '#9c9fa1';
+                      }
+
+                      const temp = parseFloat(state);
+
+                      if (temp > 80) {
+                        return 'yellow';
+                      } else if (temp < 60) {
+                        return 'blue';
+                      } else {
+                        return 'green';
+                      }
+                    })()
+                  } !important;
+                } .bubble-sub-button:nth-child(2)
+                .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const current_h = parseFloat(hass.states['sensor.thermometer_bedroom_humidity']?.state);
+                      const max_h = parseFloat(hass.states['input_number.humidity_maximum']?.state);
+                      const min_h = parseFloat(hass.states['input_number.humidity_minimum']?.state);
+
+                      // Safety check for invalid data
+                      if (isNaN(current_h) || isNaN(max_h) || isNaN(min_h)) {
+                        return '#9c9fa1';
+                      }
+
+                      // Logic: Yellow if out of bounds, Green if within range
+                      if (current_h > max_h || current_h < min_h) {
+                        return 'yellow';
+                      } else {
+                        return 'green';
+                      }
+                    })()
+                  } !important;
+                } .bubble-sub-button:nth-child(3)
+                .bubble-sub-button-icon {
+                  color: yellow !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      - entity: sensor.thermometer_bedroom_temperature
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                      - entity: sensor.thermometer_bedroom_humidity
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                      # Bedroom power: sum of every power monitor in the room
+                      - entity: sensor.bedroom_power
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                    justify_content: start
+
+      # ── Bathroom: full-width tile (same layout as Bedroom) ──
+      #   [icon  Bathroom]                        [vacuum]
+      #   temp · humidity
+      - type: custom:mod-card
+        card_mod:
+          style: |
+            :host {
+              display: block;
+              height: 100%;
             }
-            .bubble-sub-button-bottom-container {
-              top: 50% !important;
-              bottom: auto !important;
-              transform: translateY(-50%);
-              margin: 0 8px !important;
-              width: calc(100% - 16px) !important;
+            ha-card {
+              height: 100%;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              padding: 10px 12px;
+              background: rgba(115, 147, 179, 0.60);
+              backdrop-filter: blur(18px) saturate(140%);
+              -webkit-backdrop-filter: blur(18px) saturate(140%);
+              border: 1px solid rgba(255, 255, 255, 0.16);
+              border-radius: 22px;
+              box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
             }
-            .bubble-sub-button {
-              background: rgba(255, 255, 255, 0.12) !important;
-              border: 1px solid rgba(255, 255, 255, 0.20);
-              border-radius: 14px !important;
-              width: 44px !important;
-              min-width: 44px !important;
-              max-width: 44px !important;
-              height: 44px !important;
-              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-            } .bubble-sub-button ha-icon {
-              --mdc-icon-size: 22px !important;
-              filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
+        card:
+          type: custom:layout-card
+          layout_type: custom:grid-layout
+          layout:
+            grid-template-columns: 1fr 68px
+            grid-template-areas: |
+              "header actions"
+              "sensors sensors"
+            grid-gap: 0px
+            margin: 0px
+            padding: 0px
+            align-items: center
+          cards:
+            - type: custom:bubble-card
+              card_type: button
+              button_type: name
+              name: Bathroom
+              scrolling_effect: false
+              icon: mdi:shower
+              view_layout:
+                grid-area: header
+              styles: *room_header_styles
+            - type: custom:bubble-card
+              view_layout:
+                grid-area: actions
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              styles: |
+                .bubble-sub-button {
+                  background: rgba(255, 255, 255, 0.12) !important;
+                  border: 1px solid rgba(255, 255, 255, 0.20);
+                  border-radius: 14px !important;
+                  width: 44px !important;
+                  min-width: 44px !important;
+                  max-width: 44px !important;
+                  height: 44px !important;
+                  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 22px !important;
+                  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
+                }
+                .bubble-sub-button:nth-child(1) .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const queue_state = hass.states['input_text.rocky_queue']?.state;
+                      const my_room_ids = ['3', '99'];
+
+                      if (!queue_state || ['','unknown','unavailable'].includes(queue_state)) {
+                        return '#9c9fa1';
+                      }
+
+                      const queue_array = queue_state.split(';');
+
+                      const ids_in_queue = queue_array.map(run => run.split(',')[0]);
+
+                      const current_run_id = ids_in_queue[0];
+
+                      if (my_room_ids.includes(current_run_id)) {
+                        return 'green'; // One of my rooms is currently cleaning
+                      }
+
+                      const is_queued = my_room_ids.some(id => ids_in_queue.includes(id));
+                      if (is_queued) {
+                        return 'yellow'; // One of my rooms is waiting in the queue
+                      }
+
+                      return '#9c9fa1'; // None of my rooms are active or queued
+                    })()
+                  } !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      - icon: mdi:robot-vacuum
+                        tap_action:
+                          confirmation:
+                            title: Clean Bathroom
+                            text: Are you sure you want to clean the bathroom?
+                            confirm_text: Yes, clean
+                            dismiss_text: No, cancel
+                          action: call-service
+                          service: script.rocky_add_to_queue
+                          service_data:
+                            room_id: 3
+                    justify_content: end
+            - type: custom:bubble-card
+              view_layout:
+                grid-area: sensors
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              styles: >
+                .bubble-sub-button {
+                  background: none !important;
+                  border: none !important;
+                  width: auto !important;
+                  min-width: 0 !important;
+                  height: 22px !important;
+                  align-items: center !important;
+                  padding: 0 !important;
+                  gap: 6px;
+                } .bubble-container {
+                  height: 22px !important;
+                  overflow: visible !important;
+                } .bubble-sub-button-bottom-container {
+                  margin: 0 !important;
+                  top: 0 !important;
+                  bottom: 0 !important;
+                  align-items: center !important;
+                  width: calc(100% - 8px) !important;
+                } .bubble-sub-button-icon {
+                  display: flex !important;
+                  align-items: center !important;
+                  margin: 0 !important;
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 20px !important;
+                } .bubble-sub-button-name-container {
+                  color: white !important;
+                  font-size: 15px !important;
+                  font-weight: 600 !important;
+                } .bubble-sub-button:nth-child(1)
+                .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const state = hass.states['sensor.thermometer_bathroom_temperature']?.state;
+
+                      if (!state || state === 'unknown' || state === 'unavailable') {
+                        return '#9c9fa1';
+                      }
+
+                      const temp = parseFloat(state);
+
+                      if (temp > 80) {
+                        return 'yellow';
+                      } else if (temp < 60) {
+                        return 'blue';
+                      } else {
+                        return 'green';
+                      }
+                    })()
+                  } !important;
+                } .bubble-sub-button:nth-child(2)
+                .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const current_h = parseFloat(hass.states['sensor.thermometer_bathroom_humidity']?.state);
+                      const max_h = parseFloat(hass.states['input_number.humidity_maximum']?.state);
+                      const min_h = parseFloat(hass.states['input_number.humidity_minimum']?.state);
+
+                      // Safety check for invalid data
+                      if (isNaN(current_h) || isNaN(max_h) || isNaN(min_h)) {
+                        return '#9c9fa1';
+                      }
+
+                      // Logic: Yellow if out of bounds, Green if within range
+                      if (current_h > max_h || current_h < min_h) {
+                        return 'yellow';
+                      } else {
+                        return 'green';
+                      }
+                    })()
+                  } !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      - entity: sensor.thermometer_bathroom_temperature
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                      - entity: sensor.thermometer_bathroom_humidity
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                    justify_content: start
+
+      # ── Kitchen: full-width tile (same layout as Bedroom) ──
+      #   [icon  Kitchen]                         [vacuum]
+      #   power
+      - type: custom:mod-card
+        card_mod:
+          style: |
+            :host {
+              display: block;
+              height: 100%;
             }
-            .bubble-sub-button:nth-child(1) .bubble-sub-button-icon {
-              color: ${
-                (() => {
-                  const queue_state = hass.states['input_text.rocky_queue']?.state;
-                  const my_room_ids = ['4', '99'];
-
-                  if (!queue_state || ['','unknown','unavailable'].includes(queue_state)) {
-                    return '#9c9fa1';
-                  }
-
-                  const queue_array = queue_state.split(';');
-
-                  const ids_in_queue = queue_array.map(run => run.split(',')[0]);
-
-                  const current_run_id = ids_in_queue[0];
-
-                  if (my_room_ids.includes(current_run_id)) {
-                    return 'green'; // One of my rooms is currently cleaning
-                  }
-
-                  const is_queued = my_room_ids.some(id => ids_in_queue.includes(id));
-                  if (is_queued) {
-                    return 'yellow'; // One of my rooms is waiting in the queue
-                  }
-
-                  return '#9c9fa1'; // None of my rooms are active or queued
-                })()
-              } !important;
+            ha-card {
+              height: 100%;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              padding: 10px 12px;
+              background: rgba(73, 33, 33, 0.60);
+              backdrop-filter: blur(18px) saturate(140%);
+              -webkit-backdrop-filter: blur(18px) saturate(140%);
+              border: 1px solid rgba(255, 255, 255, 0.16);
+              border-radius: 22px;
+              box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
             }
-          sub_button:
-            bottom:
-              - group:
-                  - icon: mdi:robot-vacuum
-                    tap_action:
-                      confirmation:
-                        title: Clean Kitchen
-                        text: Are you sure you want to clean the kitchen?
-                        confirm_text: Yes, clean
-                        dismiss_text: No, cancel
-                      action: call-service
-                      service: script.rocky_add_to_queue
-                      service_data:
-                        room_id: 4
-                justify_content: end
+        card:
+          type: custom:layout-card
+          layout_type: custom:grid-layout
+          layout:
+            grid-template-columns: 1fr 68px
+            grid-template-areas: |
+              "header actions"
+              "sensors sensors"
+            grid-gap: 0px
+            margin: 0px
+            padding: 0px
+            align-items: center
+          cards:
+            - type: custom:bubble-card
+              card_type: button
+              button_type: name
+              name: Kitchen
+              scrolling_effect: false
+              icon: mdi:silverware-fork-knife
+              view_layout:
+                grid-area: header
+              styles: |
+                ha-card {
+                  margin: 0 !important;
+                }
+                .bubble-container, .bubble-button-card-container, .bubble-button-container {
+                  background: none !important;
+                  border: none !important;
+                  box-shadow: none !important;
+                  height: 52px !important;
+                }
+                .bubble-icon-container {
+                  width: 40px !important;
+                  height: 40px !important;
+                  min-width: 40px !important;
+                  background: rgba(255, 255, 255, 0.18) !important;
+                  border: 1px solid rgba(255, 255, 255, 0.22);
+                  border-radius: 14px !important;
+                }
+                .bubble-icon {
+                  --mdc-icon-size: 22px !important;
+                  color: white !important;
+                }
+                .bubble-name {
+                  color: white !important;
+                  font-size: 15px !important;
+                  font-weight: 700 !important;
+                  letter-spacing: 0px;
+                  /* One line: no scrolling (scrolling_effect: false) and no wrapping */
+                  white-space: nowrap !important;
+                  display: block !important;
+                  -webkit-line-clamp: unset !important;
+                  overflow: hidden !important;
+                  text-overflow: ellipsis !important;
+                }
+                /* Give the name the 16px Bubble Card reserves on its right */
+                .bubble-name-container {
+                  margin-inline-end: 0px !important;
+                }
+            - type: custom:bubble-card
+              view_layout:
+                grid-area: actions
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              styles: |
+                /* Centre the button vertically in a 52px row, level with the header */
+                ha-card {
+                  margin: 0 !important;
+                }
+                .bubble-container {
+                  height: 52px !important;
+                  overflow: visible !important;
+                }
+                .bubble-sub-button-bottom-container {
+                  top: 50% !important;
+                  bottom: auto !important;
+                  transform: translateY(-50%);
+                  /* Keep Bubble's default 8px side inset so the button lines up
+                     with the other rooms' buttons; only drop the bottom margin. */
+                  margin: 0 8px !important;
+                  width: calc(100% - 16px) !important;
+                }
+                .bubble-sub-button {
+                  background: rgba(255, 255, 255, 0.12) !important;
+                  border: 1px solid rgba(255, 255, 255, 0.20);
+                  border-radius: 14px !important;
+                  width: 44px !important;
+                  min-width: 44px !important;
+                  max-width: 44px !important;
+                  height: 44px !important;
+                  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 22px !important;
+                  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
+                }
+                .bubble-sub-button:nth-child(1) .bubble-sub-button-icon {
+                  color: ${
+                    (() => {
+                      const queue_state = hass.states['input_text.rocky_queue']?.state;
+                      const my_room_ids = ['4', '99'];
+
+                      if (!queue_state || ['','unknown','unavailable'].includes(queue_state)) {
+                        return '#9c9fa1';
+                      }
+
+                      const queue_array = queue_state.split(';');
+
+                      const ids_in_queue = queue_array.map(run => run.split(',')[0]);
+
+                      const current_run_id = ids_in_queue[0];
+
+                      if (my_room_ids.includes(current_run_id)) {
+                        return 'green'; // One of my rooms is currently cleaning
+                      }
+
+                      const is_queued = my_room_ids.some(id => ids_in_queue.includes(id));
+                      if (is_queued) {
+                        return 'yellow'; // One of my rooms is waiting in the queue
+                      }
+
+                      return '#9c9fa1'; // None of my rooms are active or queued
+                    })()
+                  } !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      - icon: mdi:robot-vacuum
+                        tap_action:
+                          confirmation:
+                            title: Clean Kitchen
+                            text: Are you sure you want to clean the kitchen?
+                            confirm_text: Yes, clean
+                            dismiss_text: No, cancel
+                          action: call-service
+                          service: script.rocky_add_to_queue
+                          service_data:
+                            room_id: 4
+                    justify_content: end
+            - type: custom:bubble-card
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              view_layout:
+                grid-area: sensors
+              styles: >
+                .bubble-sub-button {
+                  background: none !important;
+                  border: none !important;
+                  width: auto !important;
+                  min-width: 0 !important;
+                  height: 22px !important;
+                  align-items: center !important;
+                  padding: 0 !important;
+                  gap: 6px;
+                } .bubble-container {
+                  height: 22px !important;
+                  overflow: visible !important;
+                } .bubble-sub-button-bottom-container {
+                  margin: 0 !important;
+                  top: 0 !important;
+                  bottom: 0 !important;
+                  align-items: center !important;
+                  width: calc(100% - 8px) !important;
+                } .bubble-sub-button-icon {
+                  display: flex !important;
+                  align-items: center !important;
+                  margin: 0 !important;
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 20px !important;
+                } .bubble-sub-button-name-container {
+                  color: white !important;
+                  font-size: 15px !important;
+                  font-weight: 600 !important;
+                } .bubble-sub-button:nth-child(1)
+                .bubble-sub-button-icon {
+                  color: yellow !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      # Kitchen power: sum of every power monitor in the room
+                      # (just the refrigerator today)
+                      - entity: sensor.kitchen_power
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                    justify_content: start
 
   # ───────────────────────── Extras ─────────────────────────
   - type: custom:bubble-card
     card_type: separator
     name: Extras
     icon: mdi:plus-box-multiple
-    styles: |
-      .bubble-line {
-        background: linear-gradient(90deg, rgba(255,255,255,0.7), rgba(255,255,255,0)) !important;
-        height: 2px !important;
-        opacity: 1 !important;
-        border-radius: 2px;
-      }
-      .bubble-name {
-        color: white !important;
-        font-size: 13px !important;
-        font-weight: 700 !important;
-        letter-spacing: 1.5px;
-        text-transform: uppercase;
-        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
-      }
-      .bubble-icon {
-        color: white !important;
-        filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
-      }
+    styles: *separator_styles
   - type: grid
     columns: 2
     square: false
@@ -1133,6 +1253,29 @@ cards:
           }
           .bubble-button-background { opacity: 0 !important; }
           .bubble-icon-container { background: #FF9F43 !important; opacity: 1 !important; }
+          .bubble-icon { color: #1a1a1a !important; }
+          .bubble-name { color: white !important; font-weight: 600; }
+          .bubble-state { color: rgba(255, 255, 255, 0.7) !important; }
+      - type: custom:bubble-card
+        card_type: button
+        name: 3D Printer
+        entity: sensor.a1_03919c442701064_print_progress
+        icon: mdi:printer-3d
+        show_state: true
+        button_action:
+          tap_action:
+            action: navigate
+            navigation_path: printer
+        styles: |
+          .bubble-button-card-container {
+            background: rgba(20, 20, 20, 0.45) !important;
+            backdrop-filter: blur(16px) saturate(140%);
+            -webkit-backdrop-filter: blur(16px) saturate(140%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.30);
+          }
+          .bubble-button-background { opacity: 0 !important; }
+          .bubble-icon-container { background: #B388FF !important; opacity: 1 !important; }
           .bubble-icon { color: #1a1a1a !important; }
           .bubble-name { color: white !important; font-weight: 600; }
           .bubble-state { color: rgba(255, 255, 255, 0.7) !important; }

@@ -1,0 +1,430 @@
+title: 3D Printer
+path: printer
+# Bambu Lab A1 (Bambu Lab integration, device A1_03919C442701064).
+# Styled like the Scale view: section separators, colour-coded chips and
+# mushroom cards.
+# iPhone layout (layout-card grid): one full-width column, areas stacked
+# header > left > right > footer. Nav bar / return button and pop-ups have
+# no area: they overlay the page.
+type: custom:grid-layout
+layout:
+  padding: 4px 10px 0px 10px
+  grid-gap: 0px
+  place-content: start stretch
+  grid-template-columns: minmax(0, 1fr)
+  grid-template-areas: |
+    "header"
+    "left"
+    "right"
+    "footer"
+cards:
+  - !include ../return_button.yaml
+  - type: custom:mod-card
+    view_layout:
+      grid-area: header
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
+      cards:
+      - type: custom:button-card
+        name: 3D Printer
+        styles:
+          card:
+            - background: none
+            - border: none
+            - box-shadow: none
+            - padding: 0px 0px 0px 5%
+            - text-align: left
+          name:
+            - justify-self: start
+            - font-size: 24px
+            - font-weight: 700
+            - color: white
+      - type: custom:mushroom-chips-card
+        alignment: center
+        chips:
+          - type: template
+            tap_action:
+              action: none
+            icon: >-
+              {{ 'mdi:printer-3d-nozzle' if is_state('binary_sensor.a1_03919c442701064_online', 'on') else 'mdi:printer-3d-off' }}
+            icon_color: >-
+              {% set s = states('sensor.a1_03919c442701064_print_status') %}
+              {{ 'grey' if is_state('binary_sensor.a1_03919c442701064_online', 'off')
+                 else 'red' if s == 'failed' or is_state('binary_sensor.a1_03919c442701064_print_error', 'on')
+                 else 'green' if s == 'running'
+                 else 'amber' if s == 'pause'
+                 else 'blue' }}
+            content: >-
+              {% if is_state('binary_sensor.a1_03919c442701064_online', 'off') %}Offline
+              {% else %}{{ states('sensor.a1_03919c442701064_current_stage') | replace('_', ' ') | capitalize }}{% endif %}
+          - type: template
+            tap_action:
+              action: none
+            icon: mdi:progress-clock
+            icon_color: primary
+            content: >-
+              {{ states('sensor.a1_03919c442701064_print_progress') | int(0) }}%
+          - type: template
+            tap_action:
+              action: none
+            icon: mdi:timer-sand
+            icon_color: accent
+            content: >-
+              {% set h = states('sensor.a1_03919c442701064_remaining_time') | float(0) %}
+              {% set m = (h * 60) | round(0) | int %}
+              {{ ((m // 60) ~ ' h ' if m >= 60 else '') ~ (m % 60) ~ ' min left' if is_state('sensor.a1_03919c442701064_print_status', 'running') or is_state('sensor.a1_03919c442701064_print_status', 'pause') else 'Idle' }}
+
+  # ───────────── Left: camera and light ─────────────
+  - type: custom:mod-card
+    view_layout:
+      grid-area: left
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
+      cards:
+        - type: custom:bubble-card
+          card_type: separator
+          name: Camera
+          icon: mdi:cctv
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: picture-entity
+          entity: camera.a1_03919c442701064_camera
+          camera_view: live
+          show_name: false
+          show_state: false
+          tap_action:
+            action: more-info
+        - type: custom:bubble-card
+          card_type: separator
+          name: Controls
+          icon: mdi:tune-variant
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:bubble-card
+          card_type: button
+          button_type: switch
+          entity: light.a1_03919c442701064_chamber_light
+          name: Chamber Light
+          icon: mdi:lightbulb
+          show_state: true
+          tap_action:
+            action: toggle
+          styles: |
+            .bubble-button-card-container {
+              background: rgba(20, 20, 20, 0.45) !important;
+              backdrop-filter: blur(16px) saturate(140%);
+              -webkit-backdrop-filter: blur(16px) saturate(140%);
+              border: 1px solid rgba(255, 255, 255, 0.14);
+              box-shadow: 0 6px 20px rgba(0, 0, 0, 0.30);
+            }
+            .bubble-icon-container {
+              background: ${state === 'on' ? '#FFC93C' : 'rgba(255,255,255,0.12)'} !important;
+              opacity: 1 !important;
+            }
+            .bubble-icon { color: ${state === 'on' ? '#1a1a1a' : 'white'} !important; }
+            .bubble-name { color: white !important; font-weight: 600; }
+            .bubble-state { color: rgba(255, 255, 255, 0.7) !important; }
+
+  # ───────────── Right: print, temperatures, statistics ─────────────
+  - type: custom:mod-card
+    view_layout:
+      grid-area: right
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
+      cards:
+        - type: custom:bubble-card
+          card_type: separator
+          name: Current Print
+          icon: mdi:printer-3d
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:vertical-stack-in-card
+          cards:
+            - type: custom:mushroom-template-card
+              icon: mdi:cube-outline
+              icon_color: primary
+              primary: >-
+                {% set n = states('sensor.a1_03919c442701064_task_name') %}
+                {{ n if n not in ['unknown', 'unavailable', ''] else 'No print' }}
+              secondary: >-
+                {% set layer = states('sensor.a1_03919c442701064_current_layer') | int(0) %}
+                {% set layers = states('sensor.a1_03919c442701064_total_layer_count') | int(0) %}
+                {{ states('sensor.a1_03919c442701064_print_progress') | int(0) }}% · Layer {{ layer }} of {{ layers }}
+              tap_action:
+                action: none
+            - type: custom:button-card
+              show_name: false
+              show_icon: false
+              tap_action:
+                action: none
+              entity: sensor.a1_03919c442701064_print_progress
+              # Pause/resume and cancel sit beside the bar. The integration makes
+              # Pause available only while printing, Resume only while paused and
+              # Stop in both, so each button shows only when it can be pressed.
+              triggers_update:
+                - button.bambi_printer_pause
+                - button.bambi_printer_resume
+                - button.bambi_printer_stop
+              custom_fields:
+                bar: >-
+                  [[[
+                    const p = Math.max(0, Math.min(100, parseFloat(entity.state) || 0));
+                    return `<div style="height: 8px; border-radius: 4px; background: rgba(255,255,255,0.15); overflow: hidden;">
+                      <div style="height: 100%; width: ${p}%; background: var(--primary-color);"></div></div>`;
+                  ]]]
+                pause:
+                  card:
+                    type: custom:button-card
+                    show_name: false
+                    icon: >-
+                      [[[ return states['button.bambi_printer_resume']?.state !== 'unavailable' ? 'mdi:play' : 'mdi:pause' ]]]
+                    tap_action:
+                      action: perform-action
+                      perform_action: button.press
+                      target:
+                        entity_id: >-
+                          [[[ return states['button.bambi_printer_resume']?.state !== 'unavailable' ? 'button.bambi_printer_resume' : 'button.bambi_printer_pause' ]]]
+                    styles:
+                      card:
+                        - width: 40px
+                        - height: 40px
+                        - padding: 0px
+                        - border-radius: 50%
+                        - background: rgba(255, 255, 255, 0.12)
+                        - border: 1px solid rgba(255, 255, 255, 0.14)
+                      icon:
+                        - width: 22px
+                        - color: '#FFC93C'
+                stop:
+                  card:
+                    type: custom:button-card
+                    show_name: false
+                    icon: mdi:stop
+                    tap_action:
+                      action: perform-action
+                      perform_action: button.press
+                      target:
+                        entity_id: button.bambi_printer_stop
+                      confirmation:
+                        text: Cancel the current print?
+                    styles:
+                      card:
+                        - width: 40px
+                        - height: 40px
+                        - padding: 0px
+                        - border-radius: 50%
+                        - background: rgba(255, 255, 255, 0.12)
+                        - border: 1px solid rgba(255, 255, 255, 0.14)
+                      icon:
+                        - width: 22px
+                        - color: '#e74c3c'
+              styles:
+                card:
+                  - background: none
+                  - border: none
+                  - box-shadow: none
+                  - padding: 0px 16px 12px 16px
+                grid:
+                  - grid-template-areas: '"bar pause stop"'
+                  - grid-template-columns: 1fr auto auto
+                  - column-gap: 8px
+                  - align-items: center
+                custom_fields:
+                  pause:
+                    - display: >-
+                        [[[ return (states['button.bambi_printer_pause']?.state !== 'unavailable'
+                          || states['button.bambi_printer_resume']?.state !== 'unavailable') ? 'block' : 'none' ]]]
+                  stop:
+                    - display: >-
+                        [[[ return states['button.bambi_printer_stop']?.state !== 'unavailable' ? 'block' : 'none' ]]]
+            - type: custom:mushroom-template-card
+              icon: mdi:clock-end
+              icon_color: accent
+              primary: >-
+                {% set h = states('sensor.a1_03919c442701064_remaining_time') | float(0) %}
+                {% set m = (h * 60) | round(0) | int %}
+                {{ ((m // 60) ~ ' h ' if m >= 60 else '') ~ (m % 60) ~ ' min remaining' }}
+              secondary: >-
+                {% set end = as_datetime(states('sensor.a1_03919c442701064_end_time')) %}
+                {% set start = as_datetime(states('sensor.a1_03919c442701064_start_time')) %}
+                {{ ('Started ' ~ as_local(start).strftime('%-I:%M %p') if start else '') }}{{ (' · Done ' ~ as_local(end).strftime('%-I:%M %p')) if end else '' }}
+              tap_action:
+                action: none
+            - type: custom:mushroom-template-card
+              icon: mdi:printer-3d-nozzle
+              icon_color: green
+              primary: >-
+                {{ states('sensor.a1_03919c442701064_externalspool_external_spool') }}
+              secondary: >-
+                {{ states('sensor.a1_03919c442701064_print_weight') | float(0) | round(1) }} g ·
+                {{ states('sensor.a1_03919c442701064_print_length') | float(0) | round(1) }} m ·
+                {{ states('sensor.a1_03919c442701064_print_bed_type') | replace('_', ' ') | capitalize }}
+              tap_action:
+                action: none
+
+        - type: custom:bubble-card
+          card_type: separator
+          name: Temperatures
+          icon: mdi:thermometer
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:vertical-stack-in-card
+          cards:
+            - type: horizontal-stack
+              cards:
+                - type: custom:mushroom-template-card
+                  icon: mdi:printer-3d-nozzle-heat
+                  icon_color: deep-orange
+                  primary: Nozzle
+                  secondary: >-
+                    {{ states('sensor.a1_03919c442701064_nozzle_temperature') | float(0) | round(0) | int }}{{ state_attr('sensor.a1_03919c442701064_nozzle_temperature', 'unit_of_measurement') }}
+                    / {{ states('sensor.a1_03919c442701064_nozzle_target_temperature') | float(0) | round(0) | int }}{{ state_attr('sensor.a1_03919c442701064_nozzle_target_temperature', 'unit_of_measurement') }}
+                  tap_action:
+                    action: more-info
+                  entity: sensor.a1_03919c442701064_nozzle_temperature
+                - type: custom:mushroom-template-card
+                  icon: mdi:radiator
+                  icon_color: red
+                  primary: Bed
+                  secondary: >-
+                    {{ states('sensor.a1_03919c442701064_bed_temperature') | float(0) | round(0) | int }}{{ state_attr('sensor.a1_03919c442701064_bed_temperature', 'unit_of_measurement') }}
+                    / {{ states('sensor.a1_03919c442701064_bed_target_temperature') | float(0) | round(0) | int }}{{ state_attr('sensor.a1_03919c442701064_bed_target_temperature', 'unit_of_measurement') }}
+                  tap_action:
+                    action: more-info
+                  entity: sensor.a1_03919c442701064_bed_temperature
+            - type: history-graph
+              hours_to_show: 6
+              entities:
+                - entity: sensor.a1_03919c442701064_nozzle_temperature
+                  name: Nozzle
+                - entity: sensor.a1_03919c442701064_bed_temperature
+                  name: Bed
+
+        - type: custom:bubble-card
+          card_type: separator
+          name: Statistics
+          icon: mdi:chart-box-outline
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:vertical-stack-in-card
+          cards:
+            - type: horizontal-stack
+              cards:
+                - type: custom:mushroom-template-card
+                  icon: mdi:timer-outline
+                  icon_color: primary
+                  primary: Total Print Time
+                  multiline_secondary: true
+                  # Wrap long names instead of cutting them off with an ellipsis.
+                  card_mod: &stats_wrap
+                    style:
+                      mushroom-state-info$: |
+                        .primary {
+                          white-space: normal !important;
+                        }
+                  secondary: >-
+                    {{ states('sensor.a1_03919c442701064_total_usage') | float(0) | round(0) | int }} h
+                  tap_action:
+                    action: none
+                - type: custom:mushroom-template-card
+                  icon: mdi:fan
+                  icon_color: blue
+                  primary: Fans
+                  multiline_secondary: true
+                  card_mod: *stats_wrap
+                  secondary: >-
+                    Part {{ states('sensor.a1_03919c442701064_cooling_fan_speed') | int(0) }}% ·
+                    Heatbreak {{ states('sensor.a1_03919c442701064_heatbreak_fan_speed') | int(0) }}%
+                  tap_action:
+                    action: none
+            - type: horizontal-stack
+              cards:
+                - type: custom:mushroom-template-card
+                  icon: mdi:printer-3d-nozzle-outline
+                  icon_color: grey
+                  primary: Nozzle
+                  multiline_secondary: true
+                  card_mod: *stats_wrap
+                  secondary: >-
+                    {{ states('sensor.a1_03919c442701064_nozzle_size') }} mm ·
+                    {{ states('sensor.a1_03919c442701064_nozzle_type') | replace('_', ' ') | capitalize }}
+                  tap_action:
+                    action: none
+                - type: custom:mushroom-template-card
+                  icon: mdi:wifi
+                  icon_color: >-
+                    {% set w = states('sensor.a1_03919c442701064_wi_fi_signal') | int(-100) %}
+                    {{ 'green' if w >= -60 else 'amber' if w >= -70 else 'red' }}
+                  primary: Wi-Fi
+                  multiline_secondary: true
+                  card_mod: *stats_wrap
+                  secondary: >-
+                    {{ states('sensor.a1_03919c442701064_wi_fi_signal') }} dBm
+                  tap_action:
+                    action: none
+            - type: custom:mushroom-template-card
+              icon: mdi:alert-circle-outline
+              icon_color: >-
+                {{ 'red' if is_state('binary_sensor.a1_03919c442701064_hms_errors', 'on') else 'green' }}
+              primary: Health
+              multiline_secondary: true
+              card_mod: *stats_wrap
+              secondary: >-
+                {% set e = 'binary_sensor.a1_03919c442701064_hms_errors' %}
+                {% if is_state(e, 'on') %}
+                  {%- set n = state_attr(e, 'Count') | int(1) -%}
+                  {{ state_attr(e, '1-Error') | default('Printer reports an error', true) }}{{ (' (+' ~ (n - 1) ~ ' more)') if n > 1 else '' }}
+                {%- else %}No errors{% endif %}
+              entity: binary_sensor.a1_03919c442701064_hms_errors
+              tap_action:
+                action: more-info
+
+  - type: custom:button-card
+    view_layout:
+      grid-area: footer
+    color_type: blank-card
+    styles:
+      card:
+        - height: 100px

@@ -1,42 +1,83 @@
 title: Power
 path: power
+# iPhone layout (layout-card grid): one full-width column, areas stacked
+# header > left > right > footer. Nav bar / return button and pop-ups have
+# no area: they overlay the page.
+type: custom:grid-layout
+layout:
+  padding: 4px 10px 0px 10px
+  grid-gap: 0px
+  place-content: start stretch
+  grid-template-columns: minmax(0, 1fr)
+  grid-template-areas: |
+    "header"
+    "left"
+    "right"
+    "footer"
 cards:
   - !include ../return_button.yaml
-  - type: vertical-stack
-    cards:
-    - type: custom:button-card
-      name: Power Usage
-      styles:
-        card:
-          - background: none
-          - border: none
-          - box-shadow: none
-          - padding: 0px 0px 0px 5%
-          - text-align: left
-        name:
-          - justify-self: start
-          - font-size: 28px
-          - font-weight: 700
-          - color: white
-        label:
-          - justify-self: start
-          - font-size: 14px
-          - color: rgba(255, 255, 255, 0.5)
-    - type: custom:mushroom-chips-card
-      alignment: center
-      chips:
-      - type: template
-        icon: mdi:lightning-bolt
-        content: >-
-          Today | {{ (states('sensor.power_total_daily') | float(0)) | round(1) }} kWh
-        icon_color: yellow
-      - type: template
-        icon: mdi:lightning-bolt
-        content: >-
-          This Month | {{ (states('sensor.power_total_monthly') | float(0)) | round(1) }} kWh
-        icon_color: yellow
+  - type: custom:mod-card
+    view_layout:
+      grid-area: header
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
+      cards:
+      - type: custom:button-card
+        name: Power Usage
+        styles:
+          card:
+            - background: none
+            - border: none
+            - box-shadow: none
+            - padding: 0px 0px 0px 5%
+            - text-align: left
+          name:
+            - justify-self: start
+            - font-size: 24px
+            - font-weight: 700
+            - color: white
+          label:
+            - justify-self: start
+            - font-size: 14px
+            - color: rgba(255, 255, 255, 0.5)
+      - type: custom:mushroom-chips-card
+        alignment: center
+        chips:
+        - type: template
+          icon: mdi:lightning-bolt
+          content: >-
+            Today | {{ (states('sensor.power_total_daily') | float(0)) | round(1) }} kWh
+          icon_color: yellow
+        - type: template
+          icon: mdi:lightning-bolt
+          content: >-
+            This Month | {{ (states('sensor.power_total_monthly') | float(0)) | round(1) }} kWh
+          icon_color: yellow
       
-    - type: vertical-stack
+  # ───────────── Left: current power usage ─────────────
+  - type: custom:mod-card
+    view_layout:
+      grid-area: left
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
       cards:
       - type: custom:bubble-card
         card_type: separator
@@ -427,104 +468,143 @@ cards:
                 color: '#b200ed'
             hours_to_show: 24
             points_per_hour: 20
-        columns: 2
 
-    - type: vertical-stack
+          - type: custom:mini-graph-card
+            entities:
+              - entity: sensor.bedroom_3d_printer_current_consumption
+                name: 3D Printer
+            name: 3D Printer
+            icon: mdi:printer-3d
+            show:
+              icon: true
+              name: true
+              state: true
+              graph: line
+              fill: fade
+              points: false
+            color_thresholds:
+              - value: 0
+                color: '#f1c40f'
+            hours_to_show: 24
+            points_per_hour: 20
+        columns: 2
+        square: false
+
+  # ───────────── Right: UPS + historical power ─────────────
+  - type: custom:mod-card
+    view_layout:
+      grid-area: right
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
       cards:
+      - type: vertical-stack
+        cards:
+        - type: custom:bubble-card
+          card_type: separator
+          name: UPS
+          icon: mdi:battery-charging-high
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:mushroom-entity-card
+          entity: sensor.ups_status
+          name: Status
+          icon: mdi:power-plug-battery
+          icon_color: green
+        - type: custom:mushroom-entity-card
+          entity: sensor.server_self_test_result
+          name: Self Test
+          icon: mdi:clipboard-check-outline
+          icon_color: blue
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+            - type: custom:mushroom-entity-card
+              entity: sensor.ups_load
+              name: Load
+              icon: mdi:gauge
+              icon_color: orange
+            - type: custom:mushroom-entity-card
+              entity: sensor.ups_battery_charge
+              name: Battery Charge
+              icon_color: green
+        - type: grid
+          columns: 3
+          square: false
+          cards:
+            - type: custom:mushroom-entity-card
+              entity: sensor.ups_input_voltage
+              name: Input
+              icon: mdi:flash-triangle
+              icon_color: yellow
+              layout: vertical
+            - type: custom:mushroom-entity-card
+              entity: sensor.ups_output_voltage
+              name: Output
+              icon: mdi:flash
+              icon_color: yellow
+              layout: vertical
+            - type: custom:mushroom-entity-card
+              entity: sensor.server_battery_voltage
+              name: Battery
+              icon: mdi:car-battery
+              icon_color: green
+              layout: vertical
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.ups_battery_charge
+              name: Battery Charge
+          name: Battery Charge
+          icon: mdi:battery
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#e74c3c'
+            - value: 30
+              color: '#f39c12'
+            - value: 60
+              color: '#2ecc71'
+          lower_bound: 0
+          upper_bound: 100
+          hours_to_show: 24
+          points_per_hour: 20
+
       - type: custom:bubble-card
         card_type: separator
-        name: UPS
-        icon: mdi:battery-charging-high
+        name: Historical Power
+        icon: mdi:lightning-bolt
         styles: |
-          .bubble-line {
-            background-color: grey !important;
-            height: 5px !important;
+          .bubble-line { 
+            background-color: grey !important; 
+            height: 5px !important; 
           }
-      - type: custom:mushroom-entity-card
-        entity: sensor.ups_status
-        name: Status
-        icon: mdi:power-plug-battery
-        icon_color: green
-      - type: custom:mushroom-entity-card
-        entity: sensor.server_self_test_result
-        name: Self Test
-        icon: mdi:clipboard-check-outline
-        icon_color: blue
-      - type: grid
-        columns: 2
-        square: false
-        cards:
-          - type: custom:mushroom-entity-card
-            entity: sensor.ups_load
-            name: Load
-            icon: mdi:gauge
-            icon_color: orange
-          - type: custom:mushroom-entity-card
-            entity: sensor.ups_battery_charge
-            name: Battery Charge
-            icon_color: green
-      - type: grid
-        columns: 3
-        square: false
-        cards:
-          - type: custom:mushroom-entity-card
-            entity: sensor.ups_input_voltage
-            name: Input
-            icon: mdi:flash-triangle
-            icon_color: yellow
-            layout: vertical
-          - type: custom:mushroom-entity-card
-            entity: sensor.ups_output_voltage
-            name: Output
-            icon: mdi:flash
-            icon_color: yellow
-            layout: vertical
-          - type: custom:mushroom-entity-card
-            entity: sensor.server_battery_voltage
-            name: Battery
-            icon: mdi:car-battery
-            icon_color: green
-            layout: vertical
-      - type: custom:mini-graph-card
-        entities:
-          - entity: sensor.ups_battery_charge
-            name: Battery Charge
-        name: Battery Charge
-        icon: mdi:battery
-        show:
-          icon: true
-          name: true
-          state: true
-          graph: line
-          fill: fade
-          points: false
-        color_thresholds:
-          - value: 0
-            color: '#e74c3c'
-          - value: 30
-            color: '#f39c12'
-          - value: 60
-            color: '#2ecc71'
-        lower_bound: 0
-        upper_bound: 100
-        hours_to_show: 24
-        points_per_hour: 20
+      - type: energy-date-selection
+      - type: energy-sources-table
+      - type: energy-devices-graph
+      - type: energy-devices-detail-graph
 
-    - type: custom:bubble-card
-      card_type: separator
-      name: Historical Power
-      icon: mdi:lightning-bolt
-      styles: |
-        .bubble-line { 
-          background-color: grey !important; 
-          height: 5px !important; 
-        }
-    - type: energy-date-selection
-    - type: energy-sources-table
-    - type: energy-devices-graph
-    - type: energy-devices-detail-graph
-    - type: custom:button-card
-      color_type: blank-card
-      styles:
-        card:
-          - height: 100px
+  - type: custom:button-card
+    view_layout:
+      grid-area: footer
+    color_type: blank-card
+    styles:
+      card:
+        - height: 100px

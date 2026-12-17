@@ -11,7 +11,7 @@ nav_button_style:
       - filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6))
       - color: |
           [[[
-            if (window.location.pathname.includes(variables.path)) return 'rgba(255, 165, 0, 1)';
+            if (window.location.pathname.includes(variables.path)) return 'var(--accent-color, #FFA500)';
             return 'rgba(255, 255, 255, 0.6)';
           ]]]
     name:
@@ -25,7 +25,267 @@ nav_button_style:
             return 'rgba(255, 255, 255, 0.6)';
           ]]]
 
-# ───────────── Pop-up action buttons (popups/media.yaml, popups/episode.yaml) ─────────────
+# ───────────── Kodi remote keys (views/remotes/kodi.yaml) ─────────────
+# Dark rounded key that sends variables.control to script.universal_remote.
+kodi_ls_key:
+  show_name: false
+  show_state: false
+  show_label: false
+  variables:
+    control: ''
+  tap_action:
+    action: call-service
+    service: script.universal_remote
+    service_data:
+      control: '[[[ return variables.control; ]]]'
+  styles:
+    card:
+      - height: 56px
+      - padding: 0px
+      - border: none
+      - border-radius: 12px
+      - box-shadow: none
+      - background: '#1e252e'
+    icon:
+      - width: 22px
+      - color: white
+    name:
+      - font-size: 14px
+      - font-weight: 600
+      - color: white
+
+# Round 52px key (power row).
+kodi_ls_round:
+  template: kodi_ls_key
+  styles:
+    card:
+      - width: 60px
+      - height: 60px
+      - border-radius: 50%
+    icon:
+      - width: 26px
+
+# Round 40px volume key. variables.vol_entity follows the selected Kodi player:
+# CoreELEC -> AVR, Bedroom Kodi -> bedroom TV (same as the portrait remote).
+kodi_ls_vol:
+  show_name: false
+  show_state: false
+  show_label: false
+  triggers_update:
+    - input_select.kodi_player
+    - media_player.avr
+    - media_player.tcl_tv
+  variables:
+    vol_entity: >-
+      [[[ return states['input_select.kodi_player']?.state === 'Bedroom Kodi'
+            ? 'media_player.tcl_tv' : 'media_player.avr'; ]]]
+  styles:
+    card:
+      - width: 32px
+      - height: 32px
+      - padding: 0px
+      - border: none
+      - border-radius: 50%
+      - box-shadow: none
+      - background: '#1e252e'
+    icon:
+      - width: 15px
+      - color: white
+    name:
+      - font-size: 11px
+      - font-weight: 700
+      - color: white
+
+# Base D-pad key; kodi_pt_dpad sets its height from --kodi-pt-key.
+kodi_ls_dpad:
+  template: kodi_ls_key
+  styles:
+    card:
+      - height: clamp(64px, calc((100dvh - 549px) / 3), 100px)
+      - border-radius: 16px
+    icon:
+      - width: 34px
+    name:
+      - font-size: 18px
+
+# D-pad key for the Kodi portrait remote (views/remotes/kodi.yaml). Its height
+# comes from --kodi-pt-key, set at the top of that card.
+kodi_pt_dpad:
+  template: kodi_ls_dpad
+  styles:
+    card:
+      - height: var(--kodi-pt-key, 72px)
+
+# Kodi portrait remote: icon-only info keys in the D-pad's top corners. Shown only while something with TMDB details is playing; the
+# episode key only for an episode. visibility (not display) keeps the corner's
+# size, so the D-pad doesn't shift.
+kodi_pt_info:
+  template: kodi_pt_dpad
+  show_name: false
+  show_icon: true
+  triggers_update:
+    - sensor.kodi_now_playing_overview
+    - sensor.kodi_selected_player
+    - media_player.coreelec
+    - media_player.bedroom_kodi
+  variables:
+    has_media: >-
+      [[[ const p = states[states['sensor.kodi_selected_player']?.state];
+          const np = states['sensor.kodi_now_playing_overview']?.attributes || {};
+          return !!(p && ['playing', 'paused'].includes(p.state) && np.tmdb_id); ]]]
+    is_episode: >-
+      [[[ const np = states['sensor.kodi_now_playing_overview']?.attributes || {};
+          return variables.has_media && np.media_type === 'tv'
+            && String(np.season ?? '') !== '' && String(np.episode ?? '') !== ''; ]]]
+    visible: '[[[ return variables.has_media; ]]]'
+  styles:
+    card:
+      - visibility: '[[[ return variables.visible ? "visible" : "hidden"; ]]]'
+      - background: '#161c23'
+      - border: 1px solid rgba(255, 255, 255, 0.08)
+    icon:
+      - width: 30px
+      - color: rgba(255, 255, 255, 0.85)
+
+# Bottom-right key: toggle Kodi fullscreen. Same look as the info keys, but
+# always shown; sends FullscreenToggle via kodi_ls_key's tap_action.
+kodi_pt_fullscreen:
+  template: kodi_pt_dpad
+  icon: mdi:fullscreen
+  variables:
+    control: FullscreenToggle
+  styles:
+    card:
+      - background: '#161c23'
+      - border: 1px solid rgba(255, 255, 255, 0.08)
+    icon:
+      - width: 30px
+      - color: rgba(255, 255, 255, 0.85)
+
+# Bottom-left key: type into Kodi. Opens a text box at the top of the screen
+# (the tap focuses it, which brings up the iPhone keyboard). While typing, the
+# text is sent to Kodi's on-screen keyboard (Input.SendText, done: false,
+# after a 300ms pause); Return or Send submits it (done: true) and closes the
+# box. Cancel, Esc or tapping outside just closes it. Goes to the selected
+# player (sensor.kodi_selected_player). Kodi only takes the text while its own
+# keyboard dialog is open.
+kodi_pt_keyboard:
+  template: kodi_pt_dpad
+  icon: mdi:keyboard-outline
+  styles:
+    card:
+      - background: '#161c23'
+      - border: 1px solid rgba(255, 255, 255, 0.08)
+    icon:
+      - width: 30px
+      - color: rgba(255, 255, 255, 0.85)
+  tap_action:
+    action: javascript
+    javascript: |
+      [[[
+        const player = states['sensor.kodi_selected_player']?.state || '';
+        if (!player.startsWith('media_player.')) return;
+        const send = (text, done) => hass.callService('kodi', 'call_method', {
+          entity_id: player, method: 'Input.SendText', text: text, done: done
+        });
+
+        document.getElementById('kodi-pt-kb')?.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'kodi-pt-kb';
+        wrap.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.55);'
+          + ' display:flex; justify-content:center; align-items:flex-start; padding-top:10vh;';
+        wrap.innerHTML = `
+          <div style="width:min(92vw, 640px); background:#0f141a; border-radius:20px; padding:18px;
+                      box-shadow:0 12px 40px rgba(0,0,0,0.6); font-family:inherit;">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; color:white;
+                        font-size:16px; font-weight:700;">
+              <ha-icon icon="mdi:keyboard-outline" style="--mdc-icon-size:22px;"></ha-icon>
+              Type on Kodi
+            </div>
+            <input id="kodi-pt-kb-input" type="text" autocomplete="off" autocorrect="off"
+                   autocapitalize="off" spellcheck="false" enterkeyhint="send"
+                   style="box-sizing:border-box; width:100%; height:52px; padding:0 16px; border:none;
+                          border-radius:12px; outline:none; background:#1e252e; color:white;
+                          font-size:18px; font-family:inherit;">
+            <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-top:12px;">
+              <button id="kodi-pt-kb-cancel" style="height:48px; border:none; border-radius:12px;
+                      background:#1e252e; color:white; font-size:15px; font-weight:600;
+                      font-family:inherit;">Cancel</button>
+              <button id="kodi-pt-kb-send" style="height:48px; border:none; border-radius:12px;
+                      background:var(--accent-color, #FFA500); color:#111111; font-size:15px;
+                      font-weight:700; font-family:inherit;">Send</button>
+            </div>
+          </div>`;
+        document.body.appendChild(wrap);
+
+        const input = wrap.querySelector('#kodi-pt-kb-input');
+        let timer;
+        const close = () => { clearTimeout(timer); wrap.remove(); };
+        const submit = () => { clearTimeout(timer); send(input.value, true); close(); };
+        input.addEventListener('input', () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => send(input.value, false), 300);
+        });
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submit(); }
+          else if (e.key === 'Escape') { close(); }
+        });
+        wrap.querySelector('#kodi-pt-kb-send').addEventListener('click', submit);
+        wrap.querySelector('#kodi-pt-kb-cancel').addEventListener('click', close);
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+        // Focus inside the tap so iOS shows the keyboard
+        input.focus();
+      ]]]
+
+# Top-left key: open the playing movie/show's details (#media_popup).
+kodi_pt_media_btn:
+  template: kodi_pt_info
+  icon: mdi:information-outline
+  tap_action:
+    action: javascript
+    javascript: |
+      [[[
+        const np = states['sensor.kodi_now_playing_overview']?.attributes || {};
+        if (np.tmdb_id) {
+          hass.callService('input_text', 'set_value', {
+            entity_id: 'input_text.selected_tmdb_result',
+            value: `${np.tmdb_id},${np.media_type || 'tv'}`
+          });
+          window.location.hash = '#media_popup';
+        }
+      ]]]
+
+# Top-right key: open the playing episode's details (#np_episode_popup).
+# Season/episode are set before the show so "TMDB: Load Selected Media" loads
+# the right season's episodes.
+kodi_pt_episode_btn:
+  template: kodi_pt_info
+  icon: mdi:script-text-outline
+  variables:
+    visible: '[[[ return variables.is_episode; ]]]'
+  tap_action:
+    action: javascript
+    javascript: |
+      [[[
+        const np = states['sensor.kodi_now_playing_overview']?.attributes || {};
+        if (np.tmdb_id && String(np.episode ?? '') !== '') {
+          hass.callService('input_text', 'set_value', {
+            entity_id: 'input_text.tmdb_selected_season',
+            value: String(np.season)
+          });
+          hass.callService('input_text', 'set_value', {
+            entity_id: 'input_text.tmdb_selected_episode',
+            value: String(np.episode)
+          });
+          hass.callService('input_text', 'set_value', {
+            entity_id: 'input_text.selected_tmdb_result',
+            value: `${np.tmdb_id},tv`
+          });
+          window.location.hash = '#np_episode_popup';
+        }
+      ]]]
+
+# ───────────── Pop-up / side panel action buttons (popups/*_details.yaml) ─────────────
 # Same look as the rest of the dashboard: dark glass, thin light border,
 # 12px corners, icon left + bold white label.
 popup_action:
@@ -56,12 +316,12 @@ popup_action:
       - font-weight: 600
       - color: white
 
-# Main action (Send to Kodi): orange like Enter / play on the remote.
+# Main action (Send to Kodi): accent colour, like Enter / play on the remote.
 popup_action_primary:
   template: popup_action
   styles:
     card:
-      - background: '#FFA500'
+      - background: 'var(--accent-color, #FFA500)'
       - border: none
     icon:
       - color: '#111111'
@@ -97,6 +357,6 @@ popup_list_row:
         - font-size: 12px
         - font-weight: 700
         - background: >-
-            [[[ return variables.in_list ? 'rgba(255, 82, 82, 0.15)' : 'rgba(255, 165, 0, 0.15)'; ]]]
+            [[[ return variables.in_list ? 'rgba(255, 82, 82, 0.15)' : 'color-mix(in srgb, var(--accent-color, #FFA500) 15%, transparent)'; ]]]
         - color: >-
-            [[[ return variables.in_list ? '#ff6b6b' : '#FFA500'; ]]]
+            [[[ return variables.in_list ? '#ff6b6b' : 'var(--accent-color, #FFA500)'; ]]]

@@ -5,6 +5,20 @@ cards:
   entity: input_select.spotify_users
   show_state: true
   show_icon: false
+  styles: |
+    .bubble-dropdown-arrow {
+      display: none !important;
+    }
+    /* Let the text use the arrow's space, up to the right edge */
+    .bubble-dropdown-container, .bubble-dropdown-select {
+      width: 0 !important;
+    }
+    .bubble-buttons-container {
+      margin-inline-end: 0 !important;
+    }
+    .bubble-name-container {
+      margin-inline-end: 12px !important;
+    }
   card_mod:
     style: |
       .bubble-select-card-container {

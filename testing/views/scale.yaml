@@ -1,178 +1,244 @@
 title: Bathroom Scale
 path: scale
+# Styled like the other views: section separators, colour-coded chips, and
+# graph cards with an icon / value header.
+# iPhone layout (layout-card grid): one full-width column, areas stacked
+# header > left > right > footer. Nav bar / return button and pop-ups have
+# no area: they overlay the page.
+# Charts use long-term statistics (30 days), which outlive the recorder's
+# 10-day history that mini-graph-card would be limited to.
+type: custom:grid-layout
+layout:
+  padding: 4px 10px 0px 10px
+  grid-gap: 0px
+  place-content: start stretch
+  grid-template-columns: minmax(0, 1fr)
+  grid-template-areas: |
+    "header"
+    "left"
+    "right"
+    "footer"
 cards:
   - !include ../return_button.yaml
-  - type: vertical-stack
-    cards:
-    - type: custom:button-card
-      name: Bathroom Scale
-      styles:
-        card:
-          - background: none
-          - border: none
-          - box-shadow: none
-          - padding: 0px 0px 0px 5%
-          - text-align: left
-        name:
-          - justify-self: start
-          - font-size: 28px
-          - font-weight: 700
-          - color: white
-        label:
-          - justify-self: start
-          - font-size: 14px
-          - color: rgba(255, 255, 255, 0.5)
-    - type: custom:bubble-card
-      card_type: separator
-      name: User Selection
-      icon: mdi:account
-      styles: |
-        .bubble-line { 
-          background-color: grey !important; 
-          height: 5px !important; 
+  - type: custom:mod-card
+    view_layout:
+      grid-area: header
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
         }
-      sub_button:
-        - entity: input_select.scale_users
-          show_state: true
-          show_background: false
-          show_icon: false
-    - type: custom:config-template-card
-      entities:
-        - input_select.scale_users
-      variables:
-        USER: states['input_select.scale_users'].state.toLowerCase()
-      card:
-        type: custom:mushroom-chips-card
+    card:
+      type: vertical-stack
+      cards:
+      - type: custom:button-card
+        name: Bathroom Scale
+        styles:
+          card:
+            - background: none
+            - border: none
+            - box-shadow: none
+            - padding: 0px 0px 0px 5%
+            - text-align: left
+          name:
+            - justify-self: start
+            - font-size: 24px
+            - font-weight: 700
+            - color: white
+      - type: custom:mushroom-chips-card
         alignment: center
         chips:
           - type: template
             tap_action:
               action: none
-            # We use the weight sensor here to track the timestamp
-            content: >
-              {% set u = states('input_select.scale_users') | lower %}
-              {% set entity_id = 'sensor.smart_scale_' ~ u ~ '_s_weight' %}
-              {% if states[entity_id] %}
-                Last weighed: {{ relative_time(states[entity_id].last_changed) }} ago
-              {% else %}
-                No data
-              {% endif %}
             icon: mdi:clock-outline
+            icon_color: grey
+            content: >-
+              {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_weight' %}
+              {{ 'Last weighed | ' ~ relative_time(states[e].last_changed) ~ ' ago' if states[e] else 'No data' }}
           - type: template
             tap_action:
               action: none
-            content: >
-              {% set u = states('input_select.scale_users') | lower %}
-              {% set entity_id = 'sensor.smart_scale_' ~ u ~ '_s_weight' %}
-              {% if states[entity_id] %}
-                {{ states(entity_id) | round(1) }} lbs
-              {% else %}
-                No data
-              {% endif %}
             icon: mdi:weight-pound
+            icon_color: primary
+            content: >-
+              {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_weight' %}
+              {{ 'Weight | ' ~ (states(e) | float(0) | round(1)) ~ ' lbs' if has_value(e) else 'No data' }}
           - type: template
             tap_action:
               action: none
-            content: >
-              {% set u = states('input_select.scale_users') | lower %}
-              {% set entity_id = 'sensor.smart_scale_' ~ u ~ '_s_body_fat_percentage' %}
-              {% if states[entity_id] %}
-                {{ states(entity_id) }} %
-              {% else %}
-                No data
-              {% endif %}
             icon: mdi:percent
-    - type: custom:config-template-card
-      entities:
-        - input_select.scale_users
-      variables:
-        USER: states['input_select.scale_users'].state.toLowerCase()
+            icon_color: accent
+            content: >-
+              {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_body_fat_percentage' %}
+              {{ 'Body Fat | ' ~ (states(e) | float(0) | round(1)) ~ '%' if has_value(e) else 'No data' }}
+      - type: custom:bubble-card
+        card_type: separator
+        name: User
+        icon: mdi:account
+        styles: |
+          .bubble-line {
+            background-color: grey !important;
+            height: 5px !important;
+          }
+          .bubble-dropdown-arrow {
+            display: none !important;
+          }
+          /* Let the text use the arrow's space */
+          .bubble-sub-button .bubble-dropdown-container,
+          .bubble-sub-button .no-icon-select-container {
+            width: 0 !important;
+          }
+        sub_button:
+          - entity: input_select.scale_users
+            show_state: true
+            show_background: false
+            show_icon: false
+
+  # ───────────── Left: weight ─────────────
+  - type: custom:mod-card
+    view_layout:
+      grid-area: left
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
+      cards:
+        - type: custom:bubble-card
+          card_type: separator
+          name: Weight
+          icon: mdi:scale-bathroom
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:config-template-card
+          entities:
+            - input_select.scale_users
+          variables:
+            USER: states['input_select.scale_users'].state.toLowerCase()
+          card:
+            type: custom:vertical-stack-in-card
+            cards:
+              - type: custom:mushroom-template-card
+                icon: mdi:weight-pound
+                icon_color: primary
+                primary: Weight
+                secondary: >-
+                  {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_weight' %}
+                  {{ (states(e) | float(0) | round(1)) ~ ' lbs' if has_value(e) else 'No data' }}
+                tap_action:
+                  action: none
+              - type: statistics-graph
+                entities:
+                  - entity: ${"sensor.smart_scale_" + USER + "_s_weight"}
+                    name: Weight
+                stat_types:
+                  - mean
+                days_to_show: 30
+                chart_type: line
+                hide_legend: true
+                tap_action:
+                  action: none
+
+  # ───────────── Right: body composition ─────────────
+  - type: custom:mod-card
+    view_layout:
+      grid-area: right
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
+      cards:
+        - type: custom:bubble-card
+          card_type: separator
+          name: Body Composition
+          icon: mdi:human
+          styles: |
+            .bubble-line {
+              background-color: grey !important;
+              height: 5px !important;
+            }
+        - type: custom:config-template-card
+          entities:
+            - input_select.scale_users
+          variables:
+            USER: states['input_select.scale_users'].state.toLowerCase()
+          card:
+            type: custom:vertical-stack-in-card
+            cards:
+              - type: custom:mushroom-template-card
+                icon: mdi:percent
+                icon_color: accent
+                primary: Body Fat
+                secondary: >-
+                  {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_body_fat_percentage' %}
+                  {{ (states(e) | float(0) | round(1)) ~ '%' if has_value(e) else 'No data' }}
+                tap_action:
+                  action: none
+              - type: statistics-graph
+                entities:
+                  - entity: ${"sensor.smart_scale_" + USER + "_s_body_fat_percentage"}
+                    name: Body Fat
+                stat_types:
+                  - mean
+                days_to_show: 30
+                chart_type: line
+                hide_legend: true
+                tap_action:
+                  action: none
+        - type: custom:config-template-card
+          entities:
+            - input_select.scale_users
+          variables:
+            USER: states['input_select.scale_users'].state.toLowerCase()
+          card:
+            type: custom:vertical-stack-in-card
+            cards:
+              - type: custom:mushroom-template-card
+                icon: mdi:human-male-height
+                icon_color: green
+                primary: BMI
+                secondary: >-
+                  {% set e = 'sensor.smart_scale_' ~ (states('input_select.scale_users') | lower) ~ '_s_body_mass_index' %}
+                  {{ states(e) | float(0) | round(1) if has_value(e) else 'No data' }}
+                tap_action:
+                  action: none
+              - type: statistics-graph
+                entities:
+                  - entity: ${"sensor.smart_scale_" + USER + "_s_body_mass_index"}
+                    name: BMI
+                stat_types:
+                  - mean
+                days_to_show: 30
+                chart_type: line
+                hide_legend: true
+                tap_action:
+                  action: none
+
+  - type: custom:button-card
+    view_layout:
+      grid-area: footer
+    color_type: blank-card
+    styles:
       card:
-        type: vertical-stack
-        cards:
-          - type: custom:vertical-stack-in-card
-            cards:
-          # --- Weight Chart ---
-            - type: markdown
-              content: "## Weight"
-              card_mod:
-                style: |
-                  ha-card {
-                    border: none !important;
-                  }
-            - type: statistics-graph
-              entities:
-                - entity: ${"sensor.smart_scale_" + USER + "_s_weight"}
-                  name: Weight
-              stat_types:
-                - mean
-              days_to_show: 30
-              chart_type: line
-              hide_legend: true
-              tap_action:
-                action: none
-              card_mod:
-                style: |
-                  ha-card {
-                    border: none !important;
-                  }
-
-          # --- Body Fat Chart ---
-          - type: custom:vertical-stack-in-card
-            cards:
-          # --- Weight Chart ---
-            - type: markdown
-              content: "## Body Fat %"
-              card_mod:
-                style: |
-                  ha-card {
-                    border: none !important;
-                  }
-            - type: statistics-graph
-              entities:
-                - entity: ${"sensor.smart_scale_" + USER + "_s_body_fat_percentage"}
-                  name: Body Fat
-              stat_types:
-                - mean
-              days_to_show: 30
-              chart_type: line
-              hide_legend: true
-              tap_action:
-                action: none
-              card_mod:
-                style: |
-                  ha-card {
-                    border: none !important;
-                  }
-          - type: custom:vertical-stack-in-card
-            cards:
-          # --- Weight Chart ---
-            - type: markdown
-              content: "## BMI"
-              card_mod:
-                style: |
-                  ha-card {
-                    border: none !important;
-                  }
-            - type: statistics-graph
-              entities:
-                - entity: ${"sensor.smart_scale_" + USER + "_s_body_mass_index"}
-                  name: BMI
-              stat_types:
-                - mean
-              days_to_show: 30
-              chart_type: line
-              hide_legend: true
-              tap_action:
-                action: none
-              card_mod:
-                style: |
-                  ha-card {
-                    border: none !important;
-                  }
-
-    - type: custom:button-card
-      color_type: blank-card
-      styles:
-        card:
-          - height: 100px
+        - height: 100px

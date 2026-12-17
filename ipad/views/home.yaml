@@ -198,7 +198,7 @@ cards:
 
   # ── Room tiles: one column in portrait, 2x2 grid in landscape ──
   # Each tile fills its grid cell (height: 100%) so tiles side by side
-  # match, e.g. Kitchen (no sensor row) next to Bathroom.
+  # match in height.
   - type: custom:layout-card
     layout_type: custom:grid-layout
     layout:
@@ -475,7 +475,8 @@ cards:
                         show_state: true
                         show_background: false
                         show_icon: true
-                      - entity: sensor.power_total_current
+                      # Living Room power: sum of every power monitor in the room
+                      - entity: sensor.living_room_power
                         show_state: true
                         show_background: false
                         show_icon: true
@@ -685,6 +686,9 @@ cards:
                       }
                     })()
                   } !important;
+                } .bubble-sub-button:nth-child(3)
+                .bubble-sub-button-icon {
+                  color: yellow !important;
                 }
               sub_button:
                 bottom:
@@ -694,6 +698,11 @@ cards:
                         show_background: false
                         show_icon: true
                       - entity: sensor.thermometer_bedroom_humidity
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                      # Bedroom power: sum of every power monitor in the room
+                      - entity: sensor.bedroom_power
                         show_state: true
                         show_background: false
                         show_icon: true
@@ -899,8 +908,9 @@ cards:
                         show_icon: true
                     justify_content: start
 
-      # ── Kitchen: full-width tile (same layout as Bedroom; no sensors) ──
+      # ── Kitchen: full-width tile (same layout as Bedroom) ──
       #   [icon  Kitchen]                         [vacuum]
+      #   power
       - type: custom:mod-card
         card_mod:
           style: |
@@ -927,7 +937,9 @@ cards:
           layout_type: custom:grid-layout
           layout:
             grid-template-columns: 1fr 68px
-            grid-template-areas: '"header actions"'
+            grid-template-areas: |
+              "header actions"
+              "sensors sensors"
             grid-gap: 0px
             margin: 0px
             padding: 0px
@@ -1049,6 +1061,55 @@ cards:
                           service_data:
                             room_id: 4
                     justify_content: end
+            - type: custom:bubble-card
+              card_type: sub-buttons
+              hide_main_background: true
+              button_type: switch
+              view_layout:
+                grid-area: sensors
+              styles: >
+                .bubble-sub-button {
+                  background: none !important;
+                  border: none !important;
+                  width: auto !important;
+                  min-width: 0 !important;
+                  height: 22px !important;
+                  align-items: center !important;
+                  padding: 0 !important;
+                  gap: 6px;
+                } .bubble-container {
+                  height: 22px !important;
+                  overflow: visible !important;
+                } .bubble-sub-button-bottom-container {
+                  margin: 0 !important;
+                  top: 0 !important;
+                  bottom: 0 !important;
+                  align-items: center !important;
+                  width: calc(100% - 8px) !important;
+                } .bubble-sub-button-icon {
+                  display: flex !important;
+                  align-items: center !important;
+                  margin: 0 !important;
+                } .bubble-sub-button ha-icon {
+                  --mdc-icon-size: 20px !important;
+                } .bubble-sub-button-name-container {
+                  color: white !important;
+                  font-size: 15px !important;
+                  font-weight: 600 !important;
+                } .bubble-sub-button:nth-child(1)
+                .bubble-sub-button-icon {
+                  color: yellow !important;
+                }
+              sub_button:
+                bottom:
+                  - group:
+                      # Kitchen power: sum of every power monitor in the room
+                      # (just the refrigerator today)
+                      - entity: sensor.kitchen_power
+                        show_state: true
+                        show_background: false
+                        show_icon: true
+                    justify_content: start
 
   # ───────────────────────── Extras ─────────────────────────
   - type: custom:bubble-card

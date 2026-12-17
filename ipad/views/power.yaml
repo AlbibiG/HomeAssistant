@@ -454,6 +454,25 @@ cards:
               color: '#b200ed'
           hours_to_show: 24
           points_per_hour: 20
+
+        - type: custom:mini-graph-card
+          entities:
+            - entity: sensor.bedroom_3d_printer_current_consumption
+              name: 3D Printer
+          name: 3D Printer
+          icon: mdi:printer-3d
+          show:
+            icon: true
+            name: true
+            state: true
+            graph: line
+            fill: fade
+            points: false
+          color_thresholds:
+            - value: 0
+              color: '#f1c40f'
+          hours_to_show: 24
+          points_per_hour: 20
       columns: 2
       square: false
 

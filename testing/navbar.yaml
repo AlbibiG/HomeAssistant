@@ -4,13 +4,15 @@ card_mod:
     ha-card {
       position: fixed !important;
       bottom: 25px !important;
-      left: 5% !important;
-      width: 90% !important;
+      /* Centered; 90% of the phone width */
+      left: 0 !important;
+      right: 0 !important;
+      width: min(90%, 560px) !important;
       height: 70px !important;
       background: transparent !important; /* Make main card transparent */
       z-index: 1000 !important;
       display: block !important;
-      margin: 0 !important;
+      margin: 0 auto !important;
       border: none !important; /* Remove border from here */
       box-shadow: none !important; /* Remove shadow from here */
     }

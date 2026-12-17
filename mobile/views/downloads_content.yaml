@@ -1,0 +1,268 @@
+# Downloads view content (views/downloads.yaml): media storage (used / total), unfinished RDT Client torrents (with pause/resume
+# and cancel buttons -> script.rdt_torrent_action), then downloaded movies (Radarr)
+# and shows (Sonarr) as poster grids. Data: sensor.media_downloads
+# (template sensor in configuration.yaml, refreshed every 30 s).
+# The poster grids fill the width.
+type: custom:auto-entities
+show_empty: true
+card:
+  type: vertical-stack
+card_param: cards
+filter:
+  template: >
+    {% set torrents = state_attr('sensor.media_downloads', 'torrents') or [] %}
+    {% set movies = state_attr('sensor.media_downloads', 'movies') or [] %}
+    {% set shows = state_attr('sensor.media_downloads', 'shows') or [] %}
+    {% set ns = namespace(cards=[]) %}
+    {% from 'bytes.jinja' import format_bytes %}
+
+    {% set muted = '<div style="color: var(--secondary-text-color); font-size: 14px; padding: 4px 0 12px 0;">' %}
+    {% set empty_card = {
+      'type': 'custom:button-card',
+      'show_icon': false,
+      'show_name': false,
+      'tap_action': {'action': 'none'},
+      'variables': {'text': ''},
+      'custom_fields': {'text': '[[[ return variables.text; ]]]'},
+      'styles': {
+        'card': [{'background': 'transparent'}, {'border': 'none'}, {'box-shadow': 'none'}, {'padding': '0 8px'}],
+        'grid': [{'grid-template-areas': '"text"'}],
+        'custom_fields': {'text': [{'justify-self': 'start'}]}
+      }
+    } %}
+
+    {# --- Storage (media disk, from Radarr) --- #}
+    {% set storage = state_attr('sensor.media_downloads', 'storage') or {} %}
+    {% if storage.total is defined %}
+      {% set used_pct = storage.percent | float(0) %}
+      {% set storage_color = 'var(--error-color, #db4437)' if used_pct >= 90 else ('var(--warning-color, #ffa600)' if used_pct >= 75 else 'var(--accent-color, #FFA500)') %}
+      {% set ns.cards = ns.cards + [{
+        'type': 'custom:bubble-card',
+        'card_type': 'separator',
+        'name': 'Storage',
+        'icon': 'mdi:harddisk'
+      }, {
+        'type': 'custom:button-card',
+        'show_icon': false,
+        'show_name': false,
+        'tap_action': {'action': 'none'},
+        'variables': {
+          'info': '<div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline;"><span style="font-size: 14px; font-weight: 600; color: white;">' ~ format_bytes(storage.used) ~ ' used of ' ~ format_bytes(storage.total) ~ '</span><span style="font-size: 14px; font-weight: 600; color: white;">' ~ used_pct ~ '%</span></div><div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 4px;">' ~ format_bytes(storage.free) ~ ' free</div><div style="margin-top: 8px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden;"><div style="height: 100%; width: ' ~ [used_pct, 0.5] | max ~ '%; background: ' ~ storage_color ~ ';"></div></div>'
+        },
+        'custom_fields': {'info': '[[[ return variables.info; ]]]'},
+        'styles': {
+          'card': [{'padding': '12px 16px'}, {'border-radius': '12px'}, {'background': 'rgba(255, 255, 255, 0.06)'},
+                   {'border': '1px solid rgba(255, 255, 255, 0.12)'}, {'box-shadow': 'none'}, {'margin-bottom': '8px'}],
+          'grid': [{'grid-template-areas': '"info"'}, {'grid-template-columns': 'minmax(0, 1fr)'}],
+          'custom_fields': {'info': [{'text-align': 'left'}, {'min-width': '0'}]}
+        }
+      }] %}
+    {% endif %}
+
+    {# --- Downloading (RDT Client) --- #}
+    {% set ns.cards = ns.cards + [{
+      'type': 'custom:bubble-card',
+      'card_type': 'separator',
+      'name': 'Downloading',
+      'icon': 'mdi:download',
+      'sub_button': [{
+        'entity': 'sensor.rdt_client_download_speed',
+        'show_state': true,
+        'show_background': false,
+        'icon': 'mdi:speedometer'
+      }]
+    }] %}
+    {% if torrents | count == 0 %}
+      {% set ns.cards = ns.cards + [dict(empty_card, variables={'text': muted ~ 'Nothing downloading.</div>'})] %}
+    {% endif %}
+    {% for t in torrents %}
+      {% set pct = t.progress | float(0) %}
+      {% set status = t.status | default('', true) %}
+      {% set paused = t.paused | default(false) %}
+      {% set stalled = status in ['stalledDL', 'error', 'paused'] %}
+      {% set status_text = {
+        'downloading': 'Downloading', 'stalledDL': 'Stalled', 'error': 'Error', 'paused': 'Paused'
+      }.get(status, status) %}
+      {% set eta = t.eta | default('', true) %}
+      {% set detail = pct ~ '% · ' ~ status_text ~ ((' · file ' ~ t.file) if t.file | default('') else '') ~ ((' · ' ~ eta ~ ' left') if eta and status == 'downloading' else '') %}
+      {% set bar_color = 'rgba(255,255,255,0.35)' if stalled else 'var(--accent-color, #FFA500)' %}
+      {# Round icon buttons: pause/resume, and cancel (needs RDT's torrent id) #}
+      {% set button_styles = {
+        'card': [{'width': '40px'}, {'height': '40px'}, {'padding': '0'}, {'border-radius': '50%'},
+                 {'background': 'rgba(255, 255, 255, 0.10)'}, {'border': 'none'}, {'box-shadow': 'none'}],
+        'icon': [{'width': '22px'}, {'color': 'white'}]
+      } %}
+      {% set pause_button = {
+        'type': 'custom:button-card',
+        'icon': 'mdi:play' if paused else 'mdi:pause',
+        'show_name': false,
+        'tap_action': {
+          'action': 'perform-action',
+          'perform_action': 'script.rdt_torrent_action',
+          'data': {'command': 'resume' if paused else 'pause', 'hash': t.hash}
+        },
+        'styles': button_styles
+      } %}
+      {# Grabbed by Radarr / Sonarr: remove the movie / show there too (script.remove_download
+         also cancels the torrent), or Radarr / Sonarr would grab it again.
+         Added by hand: cancel only the torrent. #}
+      {% set arr_name = 'Radarr' if t.media_type | default('') == 'movie' else 'Sonarr' %}
+      {% set cancel_action = {
+          'action': 'perform-action',
+          'perform_action': 'script.remove_download',
+          'data': {'media_type': t.media_type, 'media_id': t.media_id, 'title': t.media_title | default(t.name, true)},
+          'confirmation': {
+            'title': 'Cancel download',
+            'text': 'Cancel "' ~ (t.media_title | default(t.name, true)) ~ '"? It is removed from ' ~ arr_name ~ ', RDT Client and Real-Debrid, and its downloaded files are deleted.',
+            'confirm_text': 'Yes, cancel it'
+          }
+        } if t.media_id | default('') else {
+          'action': 'perform-action',
+          'perform_action': 'script.rdt_torrent_action',
+          'data': {'command': 'delete', 'hash': t.hash, 'torrent_id': t.id},
+          'confirmation': {
+            'title': 'Cancel download',
+            'text': 'Cancel "' ~ t.name ~ '"? It is removed from RDT Client and Real-Debrid, and its downloaded files are deleted.',
+            'confirm_text': 'Yes, cancel it'
+          }
+        } %}
+      {% set cancel_button = {
+        'type': 'custom:button-card',
+        'icon': 'mdi:close',
+        'show_name': false,
+        'tap_action': cancel_action,
+        'styles': dict(button_styles, icon=[{'width': '22px'}, {'color': 'var(--error-color, #db4437)'}])
+      } %}
+      {% set ns.cards = ns.cards + [{
+        'type': 'custom:button-card',
+        'show_icon': false,
+        'show_name': false,
+        'tap_action': {'action': 'none'},
+        'variables': {
+          'info': '<div style="font-size: 14px; font-weight: 600; color: white; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;">' ~ (t.name | e) ~ '</div><div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 4px;">' ~ detail ~ '</div><div style="margin-top: 8px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden;"><div style="height: 100%; width: ' ~ pct ~ '%; background: ' ~ bar_color ~ ';"></div></div>'
+        },
+        'custom_fields': {
+          'info': '[[[ return variables.info; ]]]',
+          'pause': {'card': pause_button},
+          'cancel': {'card': cancel_button} if t.id else ''
+        },
+        'styles': {
+          'card': [
+            {'padding': '12px 16px'},
+            {'border-radius': '12px'},
+            {'background': 'rgba(255, 255, 255, 0.06)'},
+            {'border': '1px solid rgba(255, 255, 255, 0.12)'},
+            {'box-shadow': 'none'},
+            {'margin-bottom': '8px'}
+          ],
+          'grid': [{'grid-template-areas': '"info pause cancel"'}, {'grid-template-columns': 'minmax(0, 1fr) 40px 40px'}, {'column-gap': '10px'}, {'align-items': 'center'}],
+          'custom_fields': {'info': [{'text-align': 'left'}, {'min-width': '0'}]}
+        }
+      }] %}
+    {% endfor %}
+
+    {# --- Poster tile (movies and shows) --- #}
+    {# No card radius / clipping on tiles: the theme's rounded card corners cut off
+       the bottom-left text line. The poster keeps its own rounded corners. #}
+    {% set tile_styles = {
+      'card': [{'background': 'transparent'}, {'border': 'none'}, {'box-shadow': 'none'}, {'padding': '0'},
+               {'border-radius': '0'}, {'overflow': 'visible'}],
+      'grid': [{'grid-template-areas': '"poster" "title"'}, {'grid-template-columns': 'minmax(0, 1fr)'}, {'row-gap': '6px'}],
+      'custom_fields': {
+        'poster': [{'width': '100%'}],
+        'title': [{'text-align': 'left'}, {'min-width': '0'}]
+      }
+    } %}
+    {% set grid_layout = {
+      'grid-template-columns': 'repeat(auto-fill, minmax(110px, 1fr))',
+      'grid-gap': '12px',
+      'margin': '0 0 12px 0'
+    } %}
+
+    {# --- Movies (Radarr) --- #}
+    {% set ns.cards = ns.cards + [{
+      'type': 'custom:bubble-card',
+      'card_type': 'separator',
+      'name': 'Movies (' ~ movies | count ~ ')',
+      'icon': 'mdi:movie-open'
+    }] %}
+    {% if movies | count == 0 %}
+      {% set ns.cards = ns.cards + [dict(empty_card, variables={'text': muted ~ 'No downloaded movies.</div>'})] %}
+    {% else %}
+      {% set tiles = namespace(cards=[]) %}
+      {% for m in movies %}
+        {% set tiles.cards = tiles.cards + [{
+          'type': 'custom:button-card',
+          'show_icon': false,
+          'show_name': false,
+          'variables': {
+            'poster': '<div style="width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,0.08);"><img src="' ~ m.poster ~ '" style="display: block; width: 100%; height: 100%; object-fit: cover;"></div>',
+            'title': '<div style="font-size: 13px; font-weight: 600; color: white; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;">' ~ (m.title | e) ~ '</div><div style="font-size: 12px; color: var(--secondary-text-color);">' ~ m.release_date ~ ((' · ' ~ format_bytes(m.size)) if m.size | default(0) > 0 else '') ~ '</div>'
+          },
+          'custom_fields': {
+            'poster': '[[[ return variables.poster; ]]]',
+            'title': '[[[ return variables.title; ]]]'
+          },
+          'tap_action': {
+            'action': 'fire-dom-event',
+            'tap_code': "[[[
+              hass.callService('input_text', 'set_value', { entity_id: 'input_text.selected_tmdb_result', value: '" ~ m.media_id ~ ",movie' });
+              window.location.hash = '#media_popup';
+            ]]]"
+          },
+          'styles': tile_styles
+        }] %}
+      {% endfor %}
+      {% set ns.cards = ns.cards + [{
+        'type': 'custom:layout-card',
+        'layout_type': 'custom:grid-layout',
+        'layout': grid_layout,
+        'cards': tiles.cards
+      }] %}
+    {% endif %}
+
+    {# --- TV Shows (Sonarr). Tiles open details by Sonarr's TMDB id. --- #}
+    {% set ns.cards = ns.cards + [{
+      'type': 'custom:bubble-card',
+      'card_type': 'separator',
+      'name': 'TV Shows (' ~ shows | count ~ ')',
+      'icon': 'mdi:television-classic'
+    }] %}
+    {% if shows | count == 0 %}
+      {% set ns.cards = ns.cards + [dict(empty_card, variables={'text': muted ~ 'No downloaded shows.</div>'})] %}
+    {% else %}
+      {% set tiles = namespace(cards=[]) %}
+      {% for s in shows %}
+        {% set complete = s.total > 0 and s.episodes >= s.total %}
+        {% set badge = '<span style="position: absolute; right: 6px; bottom: 6px; padding: 3px 7px; border-radius: 10px; background: rgba(0,0,0,0.75); color: ' ~ ('#4caf50' if complete else 'white') ~ '; font-size: 11px; font-weight: 700;">' ~ s.episodes ~ (('/' ~ s.total) if s.total > 0 else '') ~ '</span>' %}
+        {% set tiles.cards = tiles.cards + [{
+          'type': 'custom:button-card',
+          'show_icon': false,
+          'show_name': false,
+          'tap_action': {
+            'action': 'fire-dom-event',
+            'tap_code': "[[[
+              hass.callService('input_text', 'set_value', { entity_id: 'input_text.selected_tmdb_result', value: '" ~ s.media_id ~ ",tv' });
+              window.location.hash = '#media_popup';
+            ]]]"
+          } if s.media_id | default(0) | int(0) > 0 else {'action': 'none'},
+          'variables': {
+            'poster': '<div style="position: relative; width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,0.08);"><img src="' ~ s.poster ~ '" style="display: block; width: 100%; height: 100%; object-fit: cover;">' ~ badge ~ '</div>',
+            'title': '<div style="font-size: 13px; font-weight: 600; color: white; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;">' ~ (s.title | e) ~ '</div><div style="font-size: 12px; color: var(--secondary-text-color);">' ~ s.year ~ ' · ' ~ s.episodes ~ ' episodes' ~ ((' · ' ~ format_bytes(s.size)) if s.size | default(0) > 0 else '') ~ '</div>'
+          },
+          'custom_fields': {
+            'poster': '[[[ return variables.poster; ]]]',
+            'title': '[[[ return variables.title; ]]]'
+          },
+          'styles': tile_styles
+        }] %}
+      {% endfor %}
+      {% set ns.cards = ns.cards + [{
+        'type': 'custom:layout-card',
+        'layout_type': 'custom:grid-layout',
+        'layout': grid_layout,
+        'cards': tiles.cards
+      }] %}
+    {% endif %}
+
+    {{ ns.cards }}

@@ -1,4 +1,14 @@
-type: vertical-stack
+# Bedroom TV remote: remote pad above the
+# now-playing card.
+type: custom:layout-card
+layout_type: custom:grid-layout
+layout:
+  margin: 0px
+  padding: 0px
+  card_margin: 0px
+  grid-gap: 8px 24px
+  place-items: start stretch
+  grid-template-columns: minmax(0, 1fr)
 cards:
   - !include shared_controls.yaml
   - type: vertical-stack
