@@ -267,79 +267,9 @@ cards:
               action: call-service
               service: script.tmdb_recommendations
 
-      # For You only: which profile to recommend for. A native dropdown (the
-      # iOS picker) listing input_select.kodi_profile's options; picking one
-      # reloads For You for that profile (page 1) without changing
-      # input_select.kodi_profile.
+      # Profile (tmdb_profile_select): the dashboard-wide Kodi profile.
       - type: custom:button-card
-        visibility:
-          - condition: template
-            value_template: >-
-              {{ state_attr('sensor.tmdb_search_results', 'source') == 'recommendations' }}
-        entity: sensor.tmdb_search_results
-        triggers_update:
-          - input_select.kodi_profile
-        show_name: false
-        show_icon: false
-        show_state: false
-        # The card takes taps (a tap_action of none would turn touch off for
-        # everything in it) and opens the picker; the dropdown's own taps skip
-        # the card's tap handling (below), which can keep iOS from opening it.
-        tap_action:
-          action: javascript
-          javascript: |
-            [[[ const s = this.shadowRoot?.querySelector('#tmdb-profile');
-                if (s) { try { s.showPicker(); } catch (e) { s.focus(); } } ]]]
-        custom_fields:
-          profile: |
-            [[[
-              const card = this;
-              const h = () => card._hass || hass;
-              // Fill the options and the choice from the current states: the
-              // HTML below never changes, so the open picker isn't rebuilt
-              const sync = () => {
-                const sel = card.shadowRoot?.querySelector('#tmdb-profile');
-                if (!sel) return;
-                const st = h().states;
-                const opts = st['input_select.kodi_profile']?.attributes?.options || [];
-                const current = st['sensor.tmdb_search_results']?.attributes?.profile
-                  || st['input_select.kodi_profile']?.state || '';
-                if (sel.options.length !== opts.length || opts.some((o, i) => sel.options[i].value !== o)) {
-                  sel.replaceChildren(...opts.map((o) => new Option(o, o)));
-                }
-                sel.value = current;
-                card.shadowRoot.querySelector('#tmdb-profile-name').textContent = current;
-                if (sel._wired) return;
-                sel._wired = true;
-                sel.addEventListener('change', () => {
-                  card.shadowRoot.querySelector('#tmdb-profile-name').textContent = sel.value;
-                  h().callService('script', 'tmdb_recommendations', {profile: sel.value, page: 1});
-                  window.scrollTo({top: 0, behavior: 'smooth'});
-                });
-                ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click'].forEach((t) =>
-                  sel.addEventListener(t, (e) => e.stopPropagation(), {passive: true}));
-              };
-              setTimeout(sync, 50);
-              return `<div style="position:relative; pointer-events:auto; display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12);">
-                        <ha-icon icon="mdi:account-circle-outline" style="--mdc-icon-size:20px; color:rgba(255,255,255,0.8); flex:none;"></ha-icon>
-                        <span style="color:rgba(255,255,255,0.6); font-size:14px; flex:none;">Recommended for</span>
-                        <span id="tmdb-profile-name" style="flex:1 1 auto; min-width:0; color:white; font-size:15px; font-weight:600; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
-                        <ha-icon icon="mdi:chevron-down" style="--mdc-icon-size:20px; color:rgba(255,255,255,0.6); flex:none;"></ha-icon>
-                        <select id="tmdb-profile" aria-label="Profile"
-                                style="position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer; -webkit-appearance:none; appearance:none;"></select>
-                      </div>`;
-            ]]]
-        styles:
-          card:
-            - padding: 2px 2px 0px 2px
-            - '--button-card-ripple-pressed-opacity': 0
-            - '--button-card-ripple-hover-opacity': 0
-            - background: none
-            - border: none
-            - box-shadow: none
-          grid:
-            - grid-template-areas: '"profile"'
-            - grid-template-columns: minmax(0, 1fr)
+        template: tmdb_profile_select
 
       # All / Movies / Shows: which lists show (input_select.tmdb_results_filter).
       # Applies to search results, genres and For You alike.

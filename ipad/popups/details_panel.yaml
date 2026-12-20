@@ -32,6 +32,11 @@ card_mod:
       border-radius: 20px !important;
       border: 1px solid rgba(255, 255, 255, 0.12) !important;
     }
+    /* Portrait: never shown (details open in pop-ups there). Backs up
+       view_layout show, which may not re-check on rotation. */
+    @media (orientation: portrait) {
+      :host, ha-card { display: none !important; }
+    }
 # Pages replace each other in the panel instead of opening pop-ups.
 # input_select.ipad_details_view picks the page: list taps set media/episode,
 # "View Seasons & Episodes" sets seasons, a season sets episodes, an episode

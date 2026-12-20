@@ -25,6 +25,88 @@ nav_button_style:
             return 'rgba(255, 255, 255, 0.6)';
           ]]]
 
+# One tab of the floating nav bar (navbar.yaml, media_navbar.yaml): icon over
+# a small label. The tab for the page you're on is a filled accent pill with
+# dark icon and text, like the Search tab's All / Movies / Shows segment.
+# variables.path: the view path the tab opens (and is highlighted on).
+nav_tab:
+  show_state: false
+  show_label: false
+  variables:
+    path: ''
+    active: '[[[ return window.location.pathname.split("/").pop() === variables.path; ]]]'
+  tap_action:
+    action: navigate
+    navigation_path: '[[[ return variables.path; ]]]'
+  styles:
+    card:
+      - height: 54px
+      - padding: 0px
+      - border: none
+      - border-radius: 22px
+      - box-shadow: none
+      - background: >-
+          [[[ return variables.active ? 'var(--accent-color, #FFA500)' : 'transparent'; ]]]
+      - transition: background 0.2s ease
+    grid:
+      - grid-template-areas: '"i" "n"'
+      - grid-template-rows: 24px auto
+      - grid-template-columns: minmax(0, 1fr)
+      - row-gap: 3px
+      - align-content: center
+    icon:
+      - width: 22px
+      - color: >-
+          [[[ return variables.active ? '#111111' : 'rgba(255, 255, 255, 0.75)'; ]]]
+    name:
+      - font-size: 11px
+      - font-weight: 600
+      - letter-spacing: 0.2px
+      - overflow: hidden
+      - text-overflow: ellipsis
+      - max-width: 100%
+      - color: >-
+          [[[ return variables.active ? '#111111' : 'rgba(255, 255, 255, 0.75)'; ]]]
+
+# The Home tab: a larger circle, centred in its slot and on the bar,
+# icon only. Filled accent with a glow on the Home page; elsewhere a
+# frosted disc with an accent icon, so it always stands out.
+nav_tab_home:
+  template: nav_tab
+  show_name: false
+  styles:
+    card:
+      - width: 76px
+      - height: 76px
+      # 22px taller than the other tabs, overlapping 11px above and below so
+      # it stays centred on the bar without making the bar taller; the side
+      # margins keep it centred even where it is wider than its slot
+      - margin: -11px calc((100% - 76px) / 2)
+      - box-sizing: border-box
+      - border-radius: 50%
+      - background: >-
+          [[[ return variables.active
+                ? 'var(--accent-color, #FFA500)'
+                : 'rgba(40, 40, 40, 0.85)'; ]]]
+      - border: >-
+          [[[ return variables.active ? 'none' : '1px solid rgba(255, 255, 255, 0.18)'; ]]]
+      - box-shadow: >-
+          [[[ return variables.active
+                ? '0 6px 20px rgba(255, 165, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.5)'
+                : '0 6px 18px rgba(0, 0, 0, 0.55)'; ]]]
+      - backdrop-filter: blur(20px) saturate(160%)
+      - -webkit-backdrop-filter: blur(20px) saturate(160%)
+    grid:
+      - grid-template-areas: '"i"'
+      - grid-template-rows: 1fr
+      - grid-template-columns: 1fr
+      - place-items: center
+      - height: 100%
+    icon:
+      - width: 38px
+      - color: >-
+          [[[ return variables.active ? '#111111' : 'var(--accent-color, #FFA500)'; ]]]
+
 # ───────────── Kodi remote keys (views/remotes/kodi.yaml) ─────────────
 # Dark rounded key that sends variables.control to script.universal_remote.
 kodi_ls_key:
@@ -408,7 +490,11 @@ tmdb_filter_segment:
 # kind ('episode' for a show, 'movie') and extra: the runtime in minutes for a
 # movie or the episode count for a show (extras, from script.tmdb_enrich_results),
 # watched: episodes watched for a show, 1 for a watched movie (sensor.kodi_watched)
-# and resume: a movie's resume point in percent (sensor.kodi_progress).
+# resume: a movie's resume point in percent (sensor.kodi_progress).
+# Also used by the Lists tab, with: subtitle (a line under the title),
+# extra_label (replaces the runtime / episodes chip's text), note + note_icon
+# (one more chip), mark: ring (a progress circle on the poster instead of the
+# bar, shown from 0%), and season + episode (open that episode's pop-up).
 tmdb_result_item:
   show_name: false
   show_icon: false
@@ -424,6 +510,13 @@ tmdb_result_item:
     extra: 0
     watched: 0
     resume: 0
+    subtitle: ''
+    extra_label: ''
+    note: ''
+    note_icon: mdi:history
+    mark: bar
+    season: ''
+    episode: ''
   tap_action:
     action: javascript
     javascript: |
@@ -431,7 +524,18 @@ tmdb_result_item:
             entity_id: 'input_text.selected_tmdb_result',
             value: `${variables.media_id},${variables.kind}`
           });
-          window.location.hash = '#media_popup'; ]]]
+          // An episode (Lists queue / history) opens its own pop-up
+          if (String(variables.season) !== '' && String(variables.episode) !== '') {
+            hass.callService('input_text', 'set_value', {
+              entity_id: 'input_text.tmdb_selected_season', value: String(variables.season)
+            });
+            hass.callService('input_text', 'set_value', {
+              entity_id: 'input_text.tmdb_selected_episode', value: String(variables.episode)
+            });
+            window.location.hash = '#episode_popup';
+          } else {
+            window.location.hash = '#media_popup';
+          } ]]]
   custom_fields:
     item: |
       [[[
@@ -456,7 +560,12 @@ tmdb_result_item:
         const mark = done
           ? `<span style="position:absolute; right:4px; bottom:${part > 0 ? 8 : 4}px; z-index:2; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:var(--success-color, #4caf50); color:white; font-size:14px; font-weight:700; box-shadow:0 2px 6px rgba(0,0,0,0.5);">✓</span>`
           : '';
-        const bar = part > 0
+        // mark: ring (Lists): a progress circle instead of the bar, from 0%
+        const ringPct = isShow ? (total > 0 ? Math.min(Math.round(watched / total * 100), 100) : 0) : part;
+        const ring = variables.mark === 'ring' && !done
+          ? `<div style="position:absolute; right:4px; bottom:4px; z-index:2; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:rgba(0,0,0,0.6); box-shadow:0 2px 6px rgba(0,0,0,0.5);"><div style="width:20px; height:20px; border-radius:50%; background:conic-gradient(rgba(255,255,255,0.9) 0% ${ringPct}%, rgba(255,255,255,0.22) ${ringPct}% 100%); -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));"></div></div>`
+          : '';
+        const bar = part > 0 && variables.mark !== 'ring'
           ? `<div style="position:absolute; left:0; right:0; bottom:0; z-index:2; height:4px; background:rgba(255,255,255,0.3);"><div style="height:100%; width:${part}%; background:var(--accent-color, #FFA500);"></div></div>`
           : '';
         const r = Number(variables.rating) || 0;
@@ -466,19 +575,24 @@ tmdb_result_item:
         // Runtime (minutes) for a movie, episode count for a show; 0 until
         // script.tmdb_enrich_results has looked it up
         const x = Number(variables.extra) || 0;
-        const extraChip = !x ? '' : isShow
+        const extraIcon = isShow ? 'mdi:playlist-play' : 'mdi:clock-outline';
+        const extraChip = variables.extra_label
+          ? chip(`<ha-icon icon="${extraIcon}" style="--mdc-icon-size:13px;"></ha-icon>${esc(variables.extra_label)}`)
+          : !x ? '' : isShow
           ? chip(`<ha-icon icon="mdi:playlist-play" style="--mdc-icon-size:13px;"></ha-icon>${x} episode${x === 1 ? '' : 's'}`)
           : chip(`<ha-icon icon="mdi:clock-outline" style="--mdc-icon-size:13px;"></ha-icon>${x >= 60 ? `${Math.floor(x / 60)}h ${x % 60}m` : `${x}m`}`);
         const chips = [
           chip(`<ha-icon icon="${isShow ? 'mdi:television' : 'mdi:movie-outline'}" style="--mdc-icon-size:13px;"></ha-icon>${isShow ? 'Series' : 'Movie'}`),
           variables.year ? chip(esc(variables.year)) : '',
           extraChip,
-          r > 0 ? chip(`<ha-icon icon="mdi:star" style="--mdc-icon-size:13px; color:${rColor};"></ha-icon>${r.toFixed(1)}`, `color:${rColor}; background:${rColor === '#4ade80' ? 'rgba(74,222,128,0.12)' : rColor === '#fbbf24' ? 'rgba(251,191,36,0.12)' : 'rgba(255,255,255,0.08)'};`) : ''
+          r > 0 ? chip(`<ha-icon icon="mdi:star" style="--mdc-icon-size:13px; color:${rColor};"></ha-icon>${r.toFixed(1)}`, `color:${rColor}; background:${rColor === '#4ade80' ? 'rgba(74,222,128,0.12)' : rColor === '#fbbf24' ? 'rgba(251,191,36,0.12)' : 'rgba(255,255,255,0.08)'};`) : '',
+          variables.note ? chip(`<ha-icon icon="${esc(variables.note_icon)}" style="--mdc-icon-size:13px;"></ha-icon>${esc(variables.note)}`) : ''
         ].join('');
         return `<div style="display:flex; align-items:center; gap:14px; text-align:left;">
-                  <div style="flex:none; width:68px; height:102px; border-radius:10px; overflow:hidden; background:rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.35); position:relative;">${poster}${mark}${bar}</div>
+                  <div style="flex:none; width:68px; height:102px; border-radius:10px; overflow:hidden; background:rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.35); position:relative;">${poster}${mark}${ring}${bar}</div>
                   <div style="flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:6px;">
                     <div style="font-size:16px; font-weight:700; line-height:1.25; color:white; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word;">${esc(variables.title)}</div>
+                    ${variables.subtitle ? `<div style="font-size:13px; color:rgba(255,255,255,0.6); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:-2px;">${esc(variables.subtitle)}</div>` : ''}
                     <div style="display:flex; flex-wrap:wrap; gap:6px;">${chips}</div>
                   </div>
                   <ha-icon icon="mdi:chevron-right" style="flex:none; --mdc-icon-size:20px; color:rgba(255,255,255,0.3);"></ha-icon>
@@ -498,6 +612,189 @@ tmdb_result_item:
     custom_fields:
       item:
         - width: 100%
+
+# Lists tab: one list as a row of poster tiles that scrolls sideways
+# (views/media_lists.yaml). variables.items: one object per title with id,
+# kind ('movie', 'tv' or 'episode'), title, image, year, rating, meta (replaces
+# the line under the title), watched, total (a show's aired episodes), resume
+# (a movie's resume %), season + episode (an episode: opens its pop-up), and
+# mark: 'ring' for the progress circle (a green check once watched) or 'none'.
+# One card draws the whole row, so a list is a single card. The card's own tap
+# does nothing (none would turn touch off for everything in it); the row keeps
+# its touches to itself, and a tap on a tile opens its details.
+tmdb_rail:
+  show_name: false
+  show_icon: false
+  show_state: false
+  show_label: false
+  variables:
+    items: []
+  tap_action:
+    action: javascript
+    javascript: "[[[ return; ]]]"
+  custom_fields:
+    rail: |
+      [[[
+        const card = this;
+        const items = Array.isArray(variables.items) ? variables.items : [];
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+          ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        const open = (it) => {
+          const h = card._hass || hass;
+          h.callService('input_text', 'set_value', {
+            entity_id: 'input_text.selected_tmdb_result', value: `${it.id},${it.kind}`
+          });
+          if (String(it.season ?? '') !== '' && String(it.episode ?? '') !== '') {
+            h.callService('input_text', 'set_value', {entity_id: 'input_text.tmdb_selected_season', value: String(it.season)});
+            h.callService('input_text', 'set_value', {entity_id: 'input_text.tmdb_selected_episode', value: String(it.episode)});
+            window.location.hash = '#episode_popup';
+          } else {
+            window.location.hash = '#media_popup';
+          }
+        };
+        const tile = (it, i) => {
+          const isShow = it.kind !== 'movie';
+          const img = String(it.image || '').replace('/t/p/w500/', '/t/p/w342/');
+          const watched = Number(it.watched) || 0, total = Number(it.total) || 0;
+          const done = isShow ? (total > 0 && watched >= total) : watched > 0;
+          const pct = isShow ? (total > 0 ? Math.min(Math.round(watched / total * 100), 100) : 0)
+                             : Math.min(Number(it.resume) || 0, 100);
+          let mark = '';
+          if (it.mark === 'ring') {
+            mark = done
+              ? `<span style="position:absolute; right:6px; bottom:6px; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:var(--success-color, #4caf50); color:white; font-size:15px; font-weight:700; box-shadow:0 2px 6px rgba(0,0,0,0.5);">✓</span>`
+              : `<div style="position:absolute; right:6px; bottom:6px; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:rgba(0,0,0,0.6); box-shadow:0 2px 6px rgba(0,0,0,0.5);"><div style="width:20px; height:20px; border-radius:50%; background:conic-gradient(rgba(255,255,255,0.9) 0% ${pct}%, rgba(255,255,255,0.22) ${pct}% 100%); -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));"></div></div>`;
+          }
+          const r = Number(it.rating) || 0;
+          const rColor = r >= 7 ? '#4ade80' : r >= 5.5 ? '#fbbf24' : 'rgba(255,255,255,0.6)';
+          const meta = it.meta != null && it.meta !== ''
+            ? esc(it.meta)
+            : [it.year ? esc(it.year) : '',
+               isShow && total > 0 ? `${watched}/${total} eps`
+                 : r > 0 ? `<span style="color:${rColor};">★ ${r.toFixed(1)}</span>` : ''
+              ].filter(Boolean).join(' · ');
+          const poster = img
+            ? `<img src="${esc(img)}" loading="lazy" alt="" draggable="false" style="width:100%; height:100%; object-fit:cover; display:block;">`
+            : `<div style="height:100%; display:grid; place-items:center;"><ha-icon icon="${isShow ? 'mdi:television-classic' : 'mdi:movie-open-outline'}" style="--mdc-icon-size:32px; color:rgba(255,255,255,0.35);"></ha-icon></div>`;
+          return `<div class="tile" data-i="${i}" style="flex:none; width:112px; scroll-snap-align:start; cursor:pointer; text-align:left;">
+                    <div style="position:relative; width:112px; height:168px; border-radius:12px; overflow:hidden; background:rgba(255,255,255,0.06); box-shadow:0 4px 12px rgba(0,0,0,0.35);">${poster}${mark}</div>
+                    <div style="margin-top:6px; font-size:13px; font-weight:700; line-height:1.25; color:white; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word;">${esc(it.title)}</div>
+                    ${meta ? `<div style="margin-top:2px; font-size:12px; color:rgba(255,255,255,0.55); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${meta}</div>` : ''}
+                  </div>`;
+        };
+        // Wire the row once per element: a tap (a click, which a swipe never
+        // makes) on a tile opens it; the card's own tap handling is kept out
+        setTimeout(() => {
+          const row = card.shadowRoot?.querySelector('.rail');
+          if (!row || row._wired) return;
+          row._wired = true;
+          row.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const t = e.target.closest('.tile');
+            if (t) open(items[Number(t.dataset.i)]);
+          });
+          ['touchstart', 'touchend', 'mousedown', 'mouseup'].forEach((t) =>
+            row.addEventListener(t, (e) => e.stopPropagation(), {passive: true}));
+        }, 50);
+        return `<style>.rail::-webkit-scrollbar { display: none; }</style>
+                <div class="rail" style="pointer-events:auto; display:flex; gap:12px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:none; overscroll-behavior-x:contain; padding:2px 2px 6px 2px;">
+                  ${items.map(tile).join('')}
+                </div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 0px
+      - background: none
+      - border: none
+      - box-shadow: none
+      - overflow: visible
+      - cursor: default
+      - "--button-card-ripple-pressed-opacity": 0
+      - "--button-card-ripple-hover-opacity": 0
+    grid:
+      - grid-template-areas: '"rail"'
+      - grid-template-columns: minmax(0, 1fr)
+    custom_fields:
+      rail:
+        - min-width: 0
+        - width: 100%
+
+# Profile dropdown (Search and Lists tabs): a native dropdown (the iOS picker)
+# for the dashboard-wide input_select.kodi_profile, so watched marks, For You
+# and playback all follow it. While For You is showing, picking a profile also
+# reloads it for that profile (page 1).
+tmdb_profile_select:
+  entity: input_select.kodi_profile
+  triggers_update:
+    - sensor.tmdb_search_results
+  show_name: false
+  show_icon: false
+  show_state: false
+  # The card takes taps (a tap_action of none would turn touch off for
+  # everything in it) and opens the picker; the dropdown's own taps skip
+  # the card's tap handling (below), which can keep iOS from opening it.
+  tap_action:
+    action: javascript
+    javascript: |
+      [[[ const s = this.shadowRoot?.querySelector('#tmdb-profile');
+          if (s) { try { s.showPicker(); } catch (e) { s.focus(); } } ]]]
+  custom_fields:
+    profile: |
+      [[[
+        const card = this;
+        const h = () => card._hass || hass;
+        // Fill the options and the choice from the current states: the
+        // HTML below never changes, so the open picker isn't rebuilt
+        const sync = () => {
+          const sel = card.shadowRoot?.querySelector('#tmdb-profile');
+          if (!sel) return;
+          const st = h().states;
+          const opts = st['input_select.kodi_profile']?.attributes?.options || [];
+          const current = st['input_select.kodi_profile']?.state || '';
+          if (sel.options.length !== opts.length || opts.some((o, i) => sel.options[i].value !== o)) {
+            sel.replaceChildren(...opts.map((o) => new Option(o, o)));
+          }
+          sel.value = current;
+          card.shadowRoot.querySelector('#tmdb-profile-name').textContent = current;
+          if (sel._wired) return;
+          sel._wired = true;
+          sel.addEventListener('change', () => {
+            card.shadowRoot.querySelector('#tmdb-profile-name').textContent = sel.value;
+            h().callService('input_select', 'select_option', {
+              entity_id: 'input_select.kodi_profile', option: sel.value
+            });
+            // On For You, reload it for the new profile (passed along, as
+            // the helper may not have changed yet when the script starts)
+            if (h().states['sensor.tmdb_search_results']?.attributes?.source === 'recommendations') {
+              h().callService('script', 'tmdb_recommendations', {profile: sel.value, page: 1});
+              window.scrollTo({top: 0, behavior: 'smooth'});
+            }
+          });
+          ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click'].forEach((t) =>
+            sel.addEventListener(t, (e) => e.stopPropagation(), {passive: true}));
+        };
+        setTimeout(sync, 50);
+        return `<div style="position:relative; pointer-events:auto; display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12);">
+                  <ha-icon icon="mdi:account-circle-outline" style="--mdc-icon-size:20px; color:rgba(255,255,255,0.8); flex:none;"></ha-icon>
+                  <span style="color:rgba(255,255,255,0.6); font-size:14px; flex:none;">Profile</span>
+                  <span id="tmdb-profile-name" style="flex:1 1 auto; min-width:0; color:white; font-size:15px; font-weight:600; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                  <ha-icon icon="mdi:chevron-down" style="--mdc-icon-size:20px; color:rgba(255,255,255,0.6); flex:none;"></ha-icon>
+                  <select id="tmdb-profile" aria-label="Profile"
+                          style="position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer; -webkit-appearance:none; appearance:none;"></select>
+                </div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 2px 2px 0px 2px
+      - '--button-card-ripple-pressed-opacity': 0
+      - '--button-card-ripple-hover-opacity': 0
+      - background: none
+      - border: none
+      - box-shadow: none
+    grid:
+      - grid-template-areas: '"profile"'
+      - grid-template-columns: minmax(0, 1fr)
+
 
 # Previous / Next page at the bottom of the Search tab's results. Dimmed (and
 # does nothing) on page 1 for Previous, and on the last page for Next. Scrolls
