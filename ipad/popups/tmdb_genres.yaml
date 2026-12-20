@@ -1,0 +1,46 @@
+# Genres pop-up for the Search tab (views/media_search_results.yaml). Tapping a
+# genre fills the results with popular movies and TV shows in it
+# (script.tmdb_discover_genre) and closes the pop-up. Genre names must match
+# the ones in that script.
+type: custom:bubble-card
+card_type: pop-up
+hash: '#tmdb_genres_popup'
+name: "Genres"
+popup_style: classic
+icon: mdi:shape-outline
+bg_blur: true
+# iPad portrait is above Bubble Card's 768px desktop breakpoint; use most of the width
+width_desktop: 92%
+# Explicit background: the grid of genres doesn't give the pop-up one
+bg_color: '#141b24'
+bg_opacity: 92
+cards:
+  - type: grid
+    columns: 4
+    square: false
+    cards:
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Action, icon: 'mdi:run-fast'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Adventure, icon: 'mdi:compass-outline'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Animation, icon: 'mdi:draw'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Comedy, icon: 'mdi:emoticon-happy-outline'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Crime, icon: 'mdi:handcuffs'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Documentary, icon: 'mdi:video-vintage'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Drama, icon: 'mdi:drama-masks'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Family, icon: 'mdi:home-heart'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Fantasy, icon: 'mdi:wizard-hat'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: History, icon: 'mdi:castle'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Horror, icon: 'mdi:ghost-outline'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Kids, icon: 'mdi:teddy-bear'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Music, icon: 'mdi:music'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Mystery, icon: 'mdi:magnify-scan'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Reality, icon: 'mdi:account-group'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Romance, icon: 'mdi:heart-outline'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Sci-Fi, icon: 'mdi:rocket-launch-outline'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Thriller, icon: 'mdi:knife'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: War, icon: 'mdi:tank'}
+      - {type: 'custom:button-card', template: tmdb_genre_chip, name: Western, icon: 'mdi:horse'}
+  - type: custom:button-card
+    color_type: blank-card
+    styles:
+      card:
+        - height: 25px

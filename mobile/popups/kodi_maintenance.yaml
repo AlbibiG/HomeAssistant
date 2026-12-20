@@ -1,0 +1,58 @@
+# Kodi maintenance menu, opened by holding the red master power key on the Kodi
+# remote. Commands go to the selected player through script.kodi_maintenance.
+type: custom:bubble-card
+card_type: pop-up
+hash: '#kodi_maintenance_popup'
+name: "Kodi Maintenance"
+popup_style: classic
+icon: mdi:wrench
+bg_blur: true
+cards:
+  - type: custom:button-card
+    template: popup_action
+    name: Update library
+    icon: mdi:database-refresh
+    tap_action:
+      action: call-service
+      service: script.kodi_maintenance
+      service_data:
+        control: Update_Library
+  - type: custom:button-card
+    template: popup_action
+    name: Restart Kodi
+    icon: mdi:restart
+    tap_action:
+      action: call-service
+      service: script.kodi_maintenance
+      service_data:
+        control: Restart
+      confirmation:
+        text: Restart Kodi on the selected player? Anything playing will stop.
+  # Bedroom Kodi is an app on the TV, so there is no box to reboot
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: input_select.kodi_player
+        state: CoreELEC
+    card:
+      type: custom:button-card
+      template: popup_action
+      name: Reboot CoreELEC
+      icon: mdi:power-cycle
+      tap_action:
+        action: call-service
+        service: script.kodi_maintenance
+        service_data:
+          control: Reboot
+        confirmation:
+          text: Reboot the CoreELEC box? Anything playing will stop.
+      styles:
+        icon:
+          - color: '#ff6b6b'
+        name:
+          - color: '#ff6b6b'
+  - type: custom:button-card
+    color_type: blank-card
+    styles:
+      card:
+        - height: 25px

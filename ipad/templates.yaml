@@ -118,8 +118,9 @@ kodi_pt_dpad:
     card:
       - height: var(--kodi-pt-key, 72px)
 
-# Kodi portrait remote: icon-only info keys in the D-pad's top corners. Shown only while something with TMDB details is playing; the
-# episode key only for an episode. visibility (not display) keeps the corner's
+# Kodi portrait remote: icon-only keys in the D-pad's top corners. By default shown
+# only while something with TMDB details is playing; the captions key overrides
+# variables.visible. visibility (not display) keeps the corner's
 # size, so the D-pad doesn't shift.
 kodi_pt_info:
   template: kodi_pt_dpad
@@ -135,10 +136,6 @@ kodi_pt_info:
       [[[ const p = states[states['sensor.kodi_selected_player']?.state];
           const np = states['sensor.kodi_now_playing_overview']?.attributes || {};
           return !!(p && ['playing', 'paused'].includes(p.state) && np.tmdb_id); ]]]
-    is_episode: >-
-      [[[ const np = states['sensor.kodi_now_playing_overview']?.attributes || {};
-          return variables.has_media && np.media_type === 'tv'
-            && String(np.season ?? '') !== '' && String(np.episode ?? '') !== ''; ]]]
     visible: '[[[ return variables.has_media; ]]]'
   styles:
     card:
@@ -257,34 +254,25 @@ kodi_pt_media_btn:
         }
       ]]]
 
-# Top-right key: open the playing episode's details (#np_episode_popup).
-# Season/episode are set before the show so "TMDB: Load Selected Media" loads
-# the right season's episodes.
-kodi_pt_episode_btn:
+# Top-right key: open Kodi's subtitle settings on the TV (on/off, pick a track,
+# offset, download), navigated with the D-pad. Shown while anything is playing
+# or paused, with or without TMDB details. Goes to the selected player.
+kodi_pt_captions_btn:
   template: kodi_pt_info
-  icon: mdi:script-text-outline
+  icon: mdi:closed-caption-outline
   variables:
-    visible: '[[[ return variables.is_episode; ]]]'
+    visible: >-
+      [[[ const p = states[states['sensor.kodi_selected_player']?.state];
+          return !!(p && ['playing', 'paused'].includes(p.state)); ]]]
   tap_action:
     action: javascript
     javascript: |
       [[[
-        const np = states['sensor.kodi_now_playing_overview']?.attributes || {};
-        if (np.tmdb_id && String(np.episode ?? '') !== '') {
-          hass.callService('input_text', 'set_value', {
-            entity_id: 'input_text.tmdb_selected_season',
-            value: String(np.season)
-          });
-          hass.callService('input_text', 'set_value', {
-            entity_id: 'input_text.tmdb_selected_episode',
-            value: String(np.episode)
-          });
-          hass.callService('input_text', 'set_value', {
-            entity_id: 'input_text.selected_tmdb_result',
-            value: `${np.tmdb_id},tv`
-          });
-          window.location.hash = '#np_episode_popup';
-        }
+        const player = states['sensor.kodi_selected_player']?.state || '';
+        if (!player.startsWith('media_player.')) return;
+        hass.callService('kodi', 'call_method', {
+          entity_id: player, method: 'GUI.ActivateWindow', window: 'osdsubtitlesettings'
+        });
       ]]]
 
 # ───────────── Pop-up / side panel action buttons (popups/*_details.yaml) ─────────────
@@ -371,3 +359,256 @@ tv_ls_dpad:
   styles:
     card:
       - height: clamp(64px, calc((100dvh - 489px) / 3), 100px)
+
+# ───────────── Search tab (views/media_search_results.yaml) ─────────────
+# Genres / For You on the Search tab. Highlighted (accent colour) while the
+# results are from it (sensor.tmdb_search_results' source matches
+# variables.source); its icon spins while those results load.
+tmdb_browse_pill:
+  layout: icon_name
+  show_state: false
+  show_label: false
+  triggers_update:
+    - sensor.tmdb_search_results
+  variables:
+    source: ''
+    icon: ''
+    active: >-
+      [[[ return states['sensor.tmdb_search_results']?.attributes?.source === variables.source; ]]]
+    loading: >-
+      [[[ return variables.active && !!states['sensor.tmdb_search_results']?.attributes?.loading; ]]]
+  icon: >-
+    [[[ return variables.loading ? 'mdi:loading' : variables.icon; ]]]
+  styles:
+    card:
+      - height: 44px
+      - padding: 0px 16px
+      - border-radius: 999px
+      - box-shadow: none
+      - background: >-
+          [[[ return variables.active ? 'var(--accent-color, #FFA500)' : 'rgba(255, 255, 255, 0.08)'; ]]]
+      - border: >-
+          [[[ return variables.active ? 'none' : '1px solid rgba(255, 255, 255, 0.12)'; ]]]
+    grid:
+      - grid-template-areas: '"i n"'
+      - grid-template-columns: 22px auto
+      - justify-content: center
+      - column-gap: 10px
+    icon:
+      - animation: >-
+          [[[ return variables.loading ? 'rotating 1s linear infinite' : 'none'; ]]]
+      - width: 20px
+      - color: >-
+          [[[ return variables.active ? '#111111' : 'white'; ]]]
+    name:
+      - font-size: 15px
+      - font-weight: 600
+      - color: >-
+          [[[ return variables.active ? '#111111' : 'white'; ]]]
+
+# One option of the Search tab's All / Movies / Shows switch. The name is the
+# input_select.tmdb_results_filter option it selects; the selected one is
+# accent-coloured.
+tmdb_filter_segment:
+  entity: input_select.tmdb_results_filter
+  layout: icon_name
+  show_state: false
+  show_label: false
+  tap_action:
+    action: call-service
+    service: input_select.select_option
+    service_data:
+      entity_id: input_select.tmdb_results_filter
+      option: '[[[ return this._config.name; ]]]'
+  variables:
+    active: '[[[ return entity?.state === this._config.name; ]]]'
+  styles:
+    card:
+      - height: 36px
+      - padding: 0px 10px
+      - border: none
+      - border-radius: 999px
+      - box-shadow: none
+      - background: >-
+          [[[ return variables.active ? 'var(--accent-color, #FFA500)' : 'transparent'; ]]]
+    grid:
+      - grid-template-areas: '"i n"'
+      - grid-template-columns: 18px auto
+      - justify-content: center
+      - column-gap: 8px
+    icon:
+      - width: 18px
+      - color: >-
+          [[[ return variables.active ? '#111111' : 'rgba(255, 255, 255, 0.8)'; ]]]
+    name:
+      - font-size: 14px
+      - font-weight: 600
+      - color: >-
+          [[[ return variables.active ? '#111111' : 'white'; ]]]
+
+# One result on the Search tab (search, genre or For You): poster, title,
+# chips for type / year / rating. Tapping it
+# opens the details (side panel in landscape, pop-up in portrait). Variables come from a sensor.tmdb_search_results
+# row: image_url, title, year, rating (0 = none), media_id,
+# kind ('episode' for a show, 'movie') and extra: the runtime in minutes for a
+# movie or the episode count for a show (extras, from script.tmdb_enrich_results),
+# watched: episodes watched for a show, 1 for a watched movie (sensor.kodi_watched)
+# and resume: a movie's resume point in percent (sensor.kodi_progress).
+tmdb_result_item:
+  show_name: false
+  show_icon: false
+  show_state: false
+  show_label: false
+  variables:
+    image_url: ''
+    title: ''
+    year: ''
+    rating: 0
+    media_id: ''
+    kind: movie
+    extra: 0
+    watched: 0
+    resume: 0
+  tap_action:
+    action: javascript
+    javascript: |
+      [[[ hass.callService('input_text', 'set_value', {
+            entity_id: 'input_text.selected_tmdb_result',
+            value: `${variables.media_id},${variables.kind}`
+          });
+          // Landscape shows the details in the side panel (details_panel.yaml),
+          // portrait in the pop-up
+          hass.callService('input_select', 'select_option', {
+            entity_id: 'input_select.ipad_details_view', option: 'media'
+          });
+          if (!window.matchMedia('(orientation: landscape)').matches) window.location.hash = '#media_popup'; ]]]
+  custom_fields:
+    item: |
+      [[[
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+          ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        const isShow = variables.kind !== 'movie';
+        // The list poster is small: TMDB's 185px-wide size loads much faster
+        const img = String(variables.image_url || '').replace('/t/p/w500/', '/t/p/w185/');
+        const poster = img
+          ? `<img src="${esc(img)}" loading="lazy" alt="" style="width:100%; height:100%; object-fit:cover; display:block;">`
+          : `<ha-icon icon="${isShow ? 'mdi:television-classic' : 'mdi:movie-open-outline'}" style="--mdc-icon-size:28px; color:rgba(255,255,255,0.35);"></ha-icon>`;
+        // Watched marks on the poster, the same for movies and shows: a green
+        // check when watched (a show: every episode), and an orange bar along
+        // the bottom while part-way (a movie's resume point, a show's share of
+        // episodes watched)
+        const watched = Number(variables.watched) || 0;
+        const total = isShow ? (Number(variables.extra) || 0) : 0;
+        const done = isShow ? (total > 0 && watched >= total) : watched > 0;
+        const part = isShow
+          ? (total > 0 && watched > 0 && !done ? Math.min(Math.round(watched / total * 100), 100) : 0)
+          : Math.min(Number(variables.resume) || 0, 100);
+        const mark = done
+          ? `<span style="position:absolute; right:5px; bottom:${part > 0 ? 10 : 5}px; z-index:2; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:var(--success-color, #4caf50); color:white; font-size:16px; font-weight:700; box-shadow:0 2px 6px rgba(0,0,0,0.5);">✓</span>`
+          : '';
+        const bar = part > 0
+          ? `<div style="position:absolute; left:0; right:0; bottom:0; z-index:2; height:5px; background:rgba(255,255,255,0.3);"><div style="height:100%; width:${part}%; background:var(--accent-color, #FFA500);"></div></div>`
+          : '';
+        const r = Number(variables.rating) || 0;
+        const rColor = r >= 7 ? '#4ade80' : r >= 5.5 ? '#fbbf24' : 'rgba(255,255,255,0.6)';
+        const chip = (inner, style = '') =>
+          `<span style="display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; border-radius:999px; background:rgba(255,255,255,0.08); font-size:13px; font-weight:600; color:rgba(255,255,255,0.75); white-space:nowrap; ${style}">${inner}</span>`;
+        // Runtime (minutes) for a movie, episode count for a show; 0 until
+        // script.tmdb_enrich_results has looked it up
+        const x = Number(variables.extra) || 0;
+        const extraChip = !x ? '' : isShow
+          ? chip(`<ha-icon icon="mdi:playlist-play" style="--mdc-icon-size:15px;"></ha-icon>${x} episode${x === 1 ? '' : 's'}`)
+          : chip(`<ha-icon icon="mdi:clock-outline" style="--mdc-icon-size:15px;"></ha-icon>${x >= 60 ? `${Math.floor(x / 60)}h ${x % 60}m` : `${x}m`}`);
+        const chips = [
+          chip(`<ha-icon icon="${isShow ? 'mdi:television' : 'mdi:movie-outline'}" style="--mdc-icon-size:15px;"></ha-icon>${isShow ? 'Series' : 'Movie'}`),
+          variables.year ? chip(esc(variables.year)) : '',
+          extraChip,
+          r > 0 ? chip(`<ha-icon icon="mdi:star" style="--mdc-icon-size:15px; color:${rColor};"></ha-icon>${r.toFixed(1)}`, `color:${rColor}; background:${rColor === '#4ade80' ? 'rgba(74,222,128,0.12)' : rColor === '#fbbf24' ? 'rgba(251,191,36,0.12)' : 'rgba(255,255,255,0.08)'};`) : ''
+        ].join('');
+        return `<div style="display:flex; align-items:center; gap:16px; text-align:left;">
+                  <div style="flex:none; width:84px; height:126px; border-radius:12px; overflow:hidden; background:rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.35); position:relative;">${poster}${mark}${bar}</div>
+                  <div style="flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:6px;">
+                    <div style="font-size:18px; font-weight:700; line-height:1.25; color:white; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word;">${esc(variables.title)}</div>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;">${chips}</div>
+                  </div>
+                  <ha-icon icon="mdi:chevron-right" style="flex:none; --mdc-icon-size:20px; color:rgba(255,255,255,0.3);"></ha-icon>
+                </div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 12px
+      - border-radius: 16px
+      - background: rgba(255, 255, 255, 0.05)
+      - border: 1px solid rgba(255, 255, 255, 0.08)
+      - box-shadow: none
+      - cursor: pointer
+    grid:
+      - grid-template-areas: '"item"'
+      - grid-template-columns: minmax(0, 1fr)
+    custom_fields:
+      item:
+        - width: 100%
+
+# Previous / Next page at the bottom of the Search tab's results. Dimmed (and
+# does nothing) on page 1 for Previous, and on the last page for Next. Scrolls
+# back to the top, where the new results start.
+tmdb_page_button:
+  layout: icon_name
+  show_state: false
+  show_label: false
+  triggers_update:
+    - sensor.tmdb_search_results
+  variables:
+    direction: next
+    enabled: >-
+      [[[ const a = states['sensor.tmdb_search_results']?.attributes || {};
+          const page = Number(a.page) || 1;
+          if (variables.direction === 'previous') return page > 1;
+          return a.total_pages == null || page < Number(a.total_pages); ]]]
+  tap_action:
+    action: javascript
+    javascript: |
+      [[[
+        if (!variables.enabled) return;
+        hass.callService('script', 'tmdb_page', {direction: variables.direction});
+        window.scrollTo({top: 0, behavior: 'smooth'});
+      ]]]
+  styles:
+    card:
+      - height: 48px
+      - padding: 0px 16px
+      - border-radius: 14px
+      - box-shadow: none
+      - background: rgba(255, 255, 255, 0.08)
+      - border: 1px solid rgba(255, 255, 255, 0.12)
+      - opacity: '[[[ return variables.enabled ? 1 : 0.35; ]]]'
+    grid:
+      - grid-template-areas: >-
+          [[[ return variables.direction === 'previous' ? '"i n"' : '"n i"'; ]]]
+      - grid-template-columns: auto auto
+      - justify-content: center
+      - column-gap: 6px
+    icon:
+      - width: 22px
+      - color: white
+    name:
+      - font-size: 15px
+      - font-weight: 600
+      - color: white
+
+# Genre in the Search tab's Genres pop-up (popups/tmdb_genres.yaml). The name
+# is the genre sent to script.tmdb_discover_genre; the tap also closes the
+# pop-up (it was opened by a navigation, so going back closes it).
+tmdb_genre_chip:
+  template: popup_action
+  tap_action:
+    action: javascript
+    javascript: |
+      [[[
+        hass.callService('script', 'tmdb_discover_genre', {genre: this._config.name});
+        history.back();
+      ]]]
+  styles:
+    card:
+      - height: 48px
+

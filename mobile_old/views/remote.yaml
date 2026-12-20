@@ -1,0 +1,97 @@
+title: Remote
+path: remote
+# iPhone layout (layout-card grid): one full-width column. Each remote is a
+# stacked single-column version.
+type: custom:grid-layout
+layout:
+  padding: 4px 10px 0px 10px
+  grid-gap: 0px
+  place-content: start stretch
+  grid-template-columns: minmax(0, 1fr)
+cards:
+  - !include ../media_navbar.yaml
+  # Details pop-ups for the Kodi remote's Info / Episode buttons. Seasons,
+  # episodes and #episode_popup are here too so "View Seasons & Episodes" works.
+  - !include ../popups/media.yaml
+  - !include ../popups/seasons.yaml
+  - !include ../popups/episodes.yaml
+  - !include ../popups/episode.yaml
+  - !include ../popups/now_playing_episode.yaml
+  - type: custom:mod-card
+    # Clip anything wider than the screen so the page never scrolls sideways.
+    card_mod:
+      style: |
+        ha-card {
+          overflow-x: clip;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+    card:
+      type: vertical-stack
+      cards:
+      - type: custom:button-card
+        name: Remote
+        styles:
+          card:
+            - background: none
+            - border: none
+            - box-shadow: none
+            - padding: 0px 0px 0px 4%
+            - text-align: left
+          name:
+            - justify-self: start
+            - font-size: 24px
+            - font-weight: 700
+            - color: white
+          label:
+            - justify-self: start
+            - font-size: 13px
+            - color: rgba(255, 255, 255, 0.5)
+      - type: custom:bubble-card
+        card_type: separator
+        name: Device
+        icon: mdi:remote
+        styles: |
+          .bubble-dropdown-arrow {
+            display: none !important;
+          }
+          /* Let the text use the arrow's space */
+          .bubble-sub-button .bubble-dropdown-container,
+          .bubble-sub-button .no-icon-select-container {
+            width: 0 !important;
+          }
+        sub_button:
+          - entity: input_select.remote_control
+            show_state: true
+            show_background: false
+            show_icon: false
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.remote_control
+            state: "Kodi"
+        card: !include remotes/kodi.yaml
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.remote_control
+            state: "Living TV"
+        card: !include remotes/living_room.yaml
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.remote_control
+            state: "Bedroom TV"
+        card: !include remotes/bedroom_tv.yaml
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.remote_control
+            state: "Spotify"
+        card: !include remotes/spotify.yaml
+      - type: custom:button-card
+        color_type: blank-card
+        styles:
+          card:
+            - height: 100px

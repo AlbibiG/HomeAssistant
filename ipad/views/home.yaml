@@ -196,7 +196,7 @@ cards:
         filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
       }
 
-  # ── Room tiles: one column in portrait, 2x2 grid in landscape ──
+  # ── Room tiles: 2x2 grid in portrait and landscape ──
   # Each tile fills its grid cell (height: 100%) so tiles side by side
   # match in height.
   - type: custom:layout-card
@@ -206,12 +206,9 @@ cards:
       padding: 0px
       card_margin: 0px
       grid-gap: 8px
-      grid-template-columns: minmax(0, 1fr)
-      mediaquery:
-        "(orientation: landscape)":
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
     cards:
-      # ── Living Room: full-width tile ──
+      # ── Living Room tile ──
       #   [icon  Living Room]        [light][vacuum][fan]
       #   temp · humidity · power
       - type: custom:mod-card
@@ -482,7 +479,7 @@ cards:
                         show_icon: true
                     justify_content: start
 
-      # ── Bedroom: full-width tile (same layout as Living Room) ──
+      # ── Bedroom tile (same layout as Living Room) ──
       #   [icon  Bedroom]                   [lamp][vacuum]
       #   temp · humidity
       - type: custom:mod-card
@@ -708,7 +705,7 @@ cards:
                         show_icon: true
                     justify_content: start
 
-      # ── Bathroom: full-width tile (same layout as Bedroom) ──
+      # ── Bathroom tile (same layout as Bedroom) ──
       #   [icon  Bathroom]                        [vacuum]
       #   temp · humidity
       - type: custom:mod-card
@@ -908,7 +905,7 @@ cards:
                         show_icon: true
                     justify_content: start
 
-      # ── Kitchen: full-width tile (same layout as Bedroom) ──
+      # ── Kitchen tile (same layout as Bedroom) ──
       #   [icon  Kitchen]                         [vacuum]
       #   power
       - type: custom:mod-card
@@ -1118,7 +1115,7 @@ cards:
     icon: mdi:plus-box-multiple
     styles: *separator_styles
   - type: grid
-    columns: 2
+    columns: 4
     square: false
     cards:
       - type: custom:bubble-card

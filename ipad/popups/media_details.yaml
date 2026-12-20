@@ -278,6 +278,25 @@ filter:
       {# queue_card is added below, side by side with Mark as Watched #}
     {% endif %}
 
+    {# Trailer: opens the YouTube trailer (sensor.tmdb_selected_media's trailer,
+       set by the "TMDB: Load Selected Media" automation). Only once the
+       details for this item have loaded, and only if TMDB has a trailer. #}
+    {% set trailer = state_attr('sensor.tmdb_selected_media', 'trailer') | default('', true)
+         if states('sensor.tmdb_selected_media') == target_media | string else '' %}
+    {% if trailer %}
+      {% set trailer_card = {
+        'type': 'custom:button-card',
+        'template': 'popup_action',
+        'name': 'Watch Trailer',
+        'icon': 'mdi:youtube',
+        'tap_action': {
+          'action': 'url',
+          'url_path': 'https://www.youtube.com/watch?v=' ~ trailer
+        }
+      } %}
+      {% set ns.cards = ns.cards + [trailer_card] %}
+    {% endif %}
+
     {% if is_tv %}
       {% set fully_watched = detail_total_eps > 0 and watched_count >= detail_total_eps %}
     {% else %}

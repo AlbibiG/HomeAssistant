@@ -1,0 +1,9 @@
+type: custom:bubble-card
+card_type: pop-up
+hash: '#media_popup'
+name: "Media Details"
+popup_style: classic
+icon: mdi:information-outline
+bg_blur: true
+cards:
+  - !include media_details.yaml

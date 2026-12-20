@@ -1,9 +1,11 @@
 # Kodi remote, portrait only (landscape uses kodi_landscape.yaml).
 # Same look as the landscape remote, with its two panels stacked:
 #   Top panel:    player pill | power keys | profile pill, D-pad (with Show/Movie
-#                 info top-left, Episode info top-right), Back / Home / Menu
-#   Bottom panel: portrait poster | inputs (CoreELEC only), title + description,
-#                 volume + transport
+#                 info top-left, Captions top-right), Back / Home / Menu
+#   Bottom panel: portrait poster | inputs (CoreELEC only), title + description
+#                 (scrolls by itself if long), audio + volume, transport, seek bar
+#   Hold the red master power key for the maintenance menu
+#   (popups/kodi_maintenance.yaml).
 # The card fills the screen height between the view header and the nav bar, so
 # the page does not scroll. Height numbers (tune if it overlaps the nav bar or
 # leaves a gap):
@@ -116,6 +118,10 @@ card:
                     icon: mdi:power
                     variables:
                       control: Master_Power
+                    # Hold: maintenance menu (popups/kodi_maintenance.yaml)
+                    hold_action:
+                      action: navigate
+                      navigation_path: '#kodi_maintenance_popup'
                     styles:
                       card:
                         - background: '#e53935'
@@ -160,12 +166,12 @@ card:
                     control: 'LoadProfile'
                 styles: *kodi_pt_pill
 
-          # D-pad, centered. Top corners: Show/Movie info (left) and Episode info
-          # (right), which open the details pop-ups (in views/remote.yaml) for
-          # what's playing. Bottom left: keyboard (type on Kodi). Bottom right:
-          # fullscreen toggle. Styles and tap actions in templates.yaml
-          # (kodi_pt_media_btn / kodi_pt_episode_btn / kodi_pt_keyboard /
-          # kodi_pt_fullscreen).
+          # D-pad, centered. Top corners: Show/Movie info (left), which opens the
+          # details pop-up (in views/remote.yaml) for what's playing, and Captions
+          # (right), Kodi's subtitle menu. Bottom left: keyboard (type on Kodi).
+          # Bottom right: fullscreen toggle. Styles and tap actions in
+          # templates.yaml (kodi_pt_media_btn / kodi_pt_captions_btn /
+          # kodi_pt_keyboard / kodi_pt_fullscreen).
           - type: custom:layout-card
             layout_type: custom:grid-layout
             view_layout:
@@ -178,7 +184,7 @@ card:
               grid-gap: 8px
               grid-template-columns: repeat(3, calc(var(--kodi-pt-key) * 1.25))
               grid-template-rows: repeat(3, var(--kodi-pt-key))
-              grid-template-areas: '"minfo up einfo" "left ok right" "kbd down full"'
+              grid-template-areas: '"minfo up cc" "left ok right" "kbd down full"'
             cards:
               - type: custom:button-card
                 template: kodi_pt_keyboard
@@ -190,8 +196,8 @@ card:
                 template: kodi_pt_media_btn
                 view_layout: {grid-area: minfo}
               - type: custom:button-card
-                template: kodi_pt_episode_btn
-                view_layout: {grid-area: einfo}
+                template: kodi_pt_captions_btn
+                view_layout: {grid-area: cc}
               - type: custom:button-card
                 template: kodi_pt_dpad
                 icon: mdi:chevron-up
@@ -265,8 +271,8 @@ card:
 
     # ───────────────────────── Bottom panel ─────────────────────────
     # Portrait poster on the left, as tall as the panel (2:3, capped at 45% of
-    # the width). On its right: inputs (CoreELEC only), title, then the volume
-    # and transport keys.
+    # the width). On its right: inputs (CoreELEC only), title + description,
+    # then the audio / volume keys, transport keys and seek bar.
     - type: custom:mod-card
       card_mod:
         style: |
@@ -291,7 +297,7 @@ card:
           grid-template-areas: '"art inputs" "art info" "art controls"'
         cards:
           # Poster (input_text.kodi_poster_path, set by the "Dashboard Poster"
-          # automation) with a thin progress bar along the bottom.
+          # automation). Progress is on the seek bar below the transport keys.
           - type: custom:button-card
             view_layout:
               grid-area: art
@@ -323,35 +329,7 @@ card:
                               ${active ? 'No artwork' : 'Nothing playing'}
                             </div>`;
                   }
-                  // Progress %, counted on from media_position_updated_at while
-                  // playing (Kodi only reports the position on play/pause/seek),
-                  // and ticked every second like the time label.
-                  const pctOf = (st) => {
-                    const pl = st[st['sensor.kodi_selected_player']?.state];
-                    const a = pl?.attributes || {};
-                    const dur = Number(a.media_duration) || 0;
-                    if (!pl || !dur) return 0;
-                    let pos = Number(a.media_position) || 0;
-                    if (pl.state === 'playing' && a.media_position_updated_at) {
-                      pos += (Date.now() - new Date(a.media_position_updated_at).getTime()) / 1000;
-                    }
-                    return Math.max(0, Math.min(100, (pos / dur) * 100));
-                  };
-                  clearInterval(this._kodiPtBarTimer);
-                  this._kodiPtBarTimer = setInterval(() => {
-                    if (!this.isConnected) {
-                      if (this._kodiPtBarSeen) clearInterval(this._kodiPtBarTimer);
-                      return;
-                    }
-                    this._kodiPtBarSeen = true;
-                    const bar = this.shadowRoot?.querySelector('#kodi-pt-bar');
-                    const st = (this._hass || hass)?.states;
-                    if (bar && st) bar.style.width = `${pctOf(st)}%`;
-                  }, 1000);
                   return `<div style="position:relative; height:100%; overflow:hidden; border-radius:16px; background:#141b24 url('https://image.tmdb.org/t/p/w780${poster}') center / cover no-repeat;">
-                            <div style="position:absolute; left:0; right:0; bottom:0; height:6px; background:rgba(0,0,0,0.65);">
-                              <div id="kodi-pt-bar" style="height:100%; width:${pctOf(states)}%; background:var(--accent-color, #FFA500); box-shadow:0 0 8px var(--accent-color, #FFA500); transition:width 1s linear;"></div>
-                            </div>
                           </div>`;
                 ]]]
             styles:
@@ -428,7 +406,7 @@ card:
 
           # Now playing: title + episode, then the description
           # (sensor.kodi_now_playing_overview, set by the "Dashboard Poster"
-          # automation) filling the rest of the space and scrolling if long.
+          # automation) filling the rest of the space. Scrolls by itself if too long.
           - type: custom:button-card
             view_layout:
               grid-area: info
@@ -470,11 +448,48 @@ card:
                   const desc = active
                     ? (states['sensor.kodi_now_playing_overview']?.attributes?.overview || '')
                     : '';
+                  // Auto-scroll a description that doesn't fit: wait 4s, scroll
+                  // slowly to the end, wait 4s, start over. Touching it (or the
+                  // mouse wheel) scrolls by hand and pauses this for 8s. State is
+                  // kept on the element, so a new description starts at the top.
+                  clearInterval(this._kodiDescTimer);
+                  if (desc) {
+                    this._kodiDescTimer = setInterval(() => {
+                      if (!this.isConnected) {
+                        if (this._kodiDescSeen) clearInterval(this._kodiDescTimer);
+                        return;
+                      }
+                      this._kodiDescSeen = true;
+                      const el = this.shadowRoot?.querySelector('#kodi-pt-desc');
+                      if (!el) return;
+                      const now = Date.now();
+                      if (!el._scroll) {
+                        const s = el._scroll = {pos: 0, last: now, wait: now + 4000, end: false};
+                        ['touchstart', 'touchmove', 'touchend', 'wheel'].forEach((t) =>
+                          el.addEventListener(t, () => { s.wait = Date.now() + 8000; s.end = false; }, {passive: true}));
+                      }
+                      const s = el._scroll;
+                      const dt = Math.min(now - s.last, 200) / 1000;
+                      s.last = now;
+                      const max = el.scrollHeight - el.clientHeight;
+                      if (max <= 2) return;
+                      if (now < s.wait) { s.pos = el.scrollTop; return; }
+                      if (s.end) {
+                        s.end = false;
+                        s.pos = 0;
+                        s.wait = now + 4000;
+                      } else {
+                        s.pos = Math.min(max, s.pos + 12 * dt);  // 12px a second
+                        if (s.pos >= max) { s.end = true; s.wait = now + 4000; }
+                      }
+                      el.scrollTop = s.pos;
+                    }, 50);
+                  }
                   return `<div style="height:100%; display:flex; flex-direction:column; min-height:0;">
                             ${caption ? `<div style="flex:none; font-size:12px; font-weight:700; letter-spacing:0.6px; text-transform:uppercase; color:var(--accent-color, #FFA500);">${caption}</div>` : ''}
                             <div style="flex:none; margin-top:4px; font-size:24px; line-height:1.2; font-weight:700; color:white; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${esc(title)}</div>
                             <div style="flex:none; margin-top:4px; font-size:14px; color:rgba(255,255,255,0.6); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(sub)}</div>
-                            ${desc ? `<div style="flex:1 1 auto; min-height:0; margin-top:10px; padding-right:6px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; font-size:14px; line-height:1.45; color:rgba(255,255,255,0.8); white-space:pre-line;">${esc(desc)}</div>` : ''}
+                            ${desc ? `<div id="kodi-pt-desc" style="pointer-events:auto; flex:1 1 auto; min-height:0; margin-top:10px; padding-right:6px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; font-size:14px; line-height:1.45; color:rgba(255,255,255,0.8); white-space:pre-line;">${esc(desc)}</div>` : ''}
                           </div>`;
                 ]]]
             styles:
@@ -497,7 +512,8 @@ card:
                   - height: 100%
                   - overflow: hidden
 
-          # Volume (follows the selected player: AVR or bedroom TV) + transport
+          # Audio + volume (follows the selected player: AVR or bedroom TV),
+          # transport, then the seek bar
           - type: custom:mod-card
             view_layout:
               grid-area: controls
@@ -518,93 +534,47 @@ card:
                 padding: 0px
                 card_margin: 0px
                 grid-gap: 12px 16px
-                grid-template-columns: minmax(0, 1fr) auto
-                grid-template-areas: '"time vol" "transport transport"'
+                grid-template-columns: minmax(0, 1fr)
+                grid-template-areas: '"vol" "transport" "seek"'
               cards:
-                # Elapsed / total time. Kodi only reports the position when
-                # playback starts, pauses or seeks, so while playing the time is
-                # counted on from media_position_updated_at, ticking every second.
-                - type: custom:button-card
-                  view_layout:
-                    grid-area: time
-                    place-self: center stretch
-                  show_name: false
-                  show_icon: false
-                  show_state: false
-                  triggers_update:
-                    - sensor.kodi_selected_player
-                    - media_player.coreelec
-                    - media_player.bedroom_kodi
-                  tap_action:
-                    action: none
-                  custom_fields:
-                    time: |
-                      [[[
-                        const fmt = (s) => {
-                          s = Math.max(0, Math.floor(s));
-                          const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
-                          return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + ':' + String(x).padStart(2, '0');
-                        };
-                        const calc = (st) => {
-                          const p = st[st['sensor.kodi_selected_player']?.state];
-                          const a = p?.attributes || {};
-                          const dur = Number(a.media_duration) || 0;
-                          if (!p || !['playing', 'paused'].includes(p.state) || !dur) return '';
-                          let pos = Number(a.media_position) || 0;
-                          if (p.state === 'playing' && a.media_position_updated_at) {
-                            pos += (Date.now() - new Date(a.media_position_updated_at).getTime()) / 1000;
-                          }
-                          pos = Math.min(pos, dur);
-                          return `<span style="color:white;">${fmt(pos)}</span> / ${fmt(dur)}`;
-                        };
-                        // Tick every second; stop once the card has been removed.
-                        clearInterval(this._kodiPtTimer);
-                        this._kodiPtTimer = setInterval(() => {
-                          if (!this.isConnected) {
-                            if (this._kodiPtSeen) clearInterval(this._kodiPtTimer);
-                            return;
-                          }
-                          this._kodiPtSeen = true;
-                          const el = this.shadowRoot?.querySelector('#kodi-pt-time');
-                          const st = (this._hass || hass)?.states;
-                          if (el && st) el.innerHTML = calc(st);
-                        }, 1000);
-                        return `<span id="kodi-pt-time">${calc(states)}</span>`;
-                      ]]]
-                  styles:
-                    card:
-                      - padding: 0px
-                      - background: none
-                      - border: none
-                      - box-shadow: none
-                      - cursor: default
-                    grid:
-                      - grid-template-areas: '"time"'
-                      - grid-template-columns: minmax(0, 1fr)
-                    custom_fields:
-                      time:
-                        - justify-self: start
-                        - text-align: left
-                        - white-space: nowrap
-                        - font-size: 14px
-                        - font-weight: 600
-                        - font-variant-numeric: tabular-nums
-                        - color: rgba(255, 255, 255, 0.6)
-
-                # Mute / - / volume % / +
+                # Audio track | mute / - / volume % / +
                 - type: custom:layout-card
                   layout_type: custom:grid-layout
                   view_layout:
                     grid-area: vol
-                    place-self: center end
+                    place-self: center
                   layout:
                     margin: 0px
                     padding: 0px
                     card_margin: 0px
                     grid-gap: 8px
-                    grid-template-columns: 40px 40px 56px 40px
+                    grid-template-columns: 40px 40px 40px 56px 40px
                     place-items: center
                   cards:
+                    # Audio: open Kodi's audio settings on the TV (track, sync),
+                    # navigated with the D-pad. Dimmed when nothing is playing.
+                    - type: custom:button-card
+                      template: kodi_ls_vol
+                      icon: mdi:music-box-multiple-outline
+                      triggers_update:
+                        - sensor.kodi_selected_player
+                        - media_player.coreelec
+                        - media_player.bedroom_kodi
+                      tap_action:
+                        action: javascript
+                        javascript: |
+                          [[[
+                            const player = states['sensor.kodi_selected_player']?.state || '';
+                            if (!['playing', 'paused'].includes(states[player]?.state)) return;
+                            hass.callService('kodi', 'call_method', {
+                              entity_id: player, method: 'GUI.ActivateWindow', window: 'osdaudiosettings'
+                            });
+                          ]]]
+                      styles:
+                        card:
+                          - opacity: >-
+                              [[[ const p = states[states['sensor.kodi_selected_player']?.state];
+                                  return p && ['playing', 'paused'].includes(p.state) ? 1 : 0.35; ]]]
                     - type: custom:button-card
                       template: kodi_ls_vol
                       icon: mdi:volume-mute
@@ -692,3 +662,159 @@ card:
                       icon: mdi:skip-forward
                       variables: {control: SkipForward}
                       styles: {card: [{height: 56px}], icon: [{width: 26px}]}
+
+                # Elapsed time, seek bar, total time. Below the transport keys in the
+                # file too, so the drag bubble draws over them. Tap or drag to jump;
+                # the bubble shows the target time
+                # while dragging; the seek is sent on release. The HTML never
+                # changes (only the DOM is updated), so a state update can't
+                # redraw the bar in the middle of a drag.
+                # The card has a do-nothing javascript tap (not none, which turns touch
+                # off for everything in it, as with the search bar); the bar keeps its
+                # touches from the card (stopPropagation below).
+                - type: custom:button-card
+                  view_layout:
+                    grid-area: seek
+                  show_name: false
+                  show_icon: false
+                  show_state: false
+                  triggers_update:
+                    - sensor.kodi_selected_player
+                    - media_player.coreelec
+                    - media_player.bedroom_kodi
+                  tap_action:
+                    action: javascript
+                    javascript: "[[[ return; ]]]"
+                  custom_fields:
+                    seek: |
+                      [[[
+                        const card = this;
+                        const s = card._kodiSeek = card._kodiSeek || {drag: null, hold: null};
+                        const fmt = (t) => {
+                          t = Math.max(0, Math.floor(t));
+                          const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60;
+                          return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + ':' + String(x).padStart(2, '0');
+                        };
+                        // Selected player's position (counted on while playing), or
+                        // null when there is nothing to seek in.
+                        const info = () => {
+                          const st = (card._hass || hass)?.states;
+                          const id = st?.['sensor.kodi_selected_player']?.state;
+                          const p = st?.[id];
+                          const a = p?.attributes || {};
+                          const dur = Number(a.media_duration) || 0;
+                          if (!p || !['playing', 'paused'].includes(p.state) || !dur) return null;
+                          let pos = Number(a.media_position) || 0;
+                          if (p.state === 'playing' && a.media_position_updated_at) {
+                            pos += (Date.now() - new Date(a.media_position_updated_at).getTime()) / 1000;
+                          }
+                          return {id, dur, pos: Math.max(0, Math.min(pos, dur))};
+                        };
+                        const paint = () => {
+                          const el = card.shadowRoot?.querySelector('#kodi-pt-seek');
+                          if (!el) return;
+                          wire(el);
+                          const i = info();
+                          let pos = i ? i.pos : 0;
+                          if (i && s.drag != null) {
+                            pos = s.drag * i.dur;
+                          } else if (i && s.hold && s.hold.id === i.id && Date.now() < s.hold.until) {
+                            // Stay at the target until Kodi reports the new position
+                            pos = s.hold.pos;
+                          }
+                          const pct = i ? (pos / i.dur) * 100 : 0;
+                          el.style.opacity = i ? '1' : '0.35';
+                          el.querySelector('.fill').style.width = `${pct}%`;
+                          el.querySelector('.knob').style.left = `${pct}%`;
+                          const tip = el.querySelector('.tip');
+                          tip.style.display = i && s.drag != null ? 'block' : 'none';
+                          tip.style.left = `clamp(28px, ${pct}%, calc(100% - 28px))`;
+                          tip.textContent = fmt(pos);
+                          // Elapsed left of the bar, total right. The elapsed time
+                          // gets the total's width so the bar doesn't shift.
+                          const cur = card.shadowRoot.querySelector('#kodi-pt-cur');
+                          const total = card.shadowRoot.querySelector('#kodi-pt-total');
+                          total.textContent = i ? fmt(i.dur) : '';
+                          cur.textContent = i ? fmt(pos) : '';
+                          cur.style.minWidth = i ? `${total.offsetWidth}px` : '0';
+                        };
+                        const wire = (el) => {
+                          if (el._kodiWired) return;
+                          el._kodiWired = true;
+                          const at = (e) => {
+                            const r = el.getBoundingClientRect();
+                            return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+                          };
+                          el.addEventListener('pointerdown', (e) => {
+                            e.stopPropagation();
+                            if (!info()) return;
+                            el.setPointerCapture(e.pointerId);
+                            s.drag = at(e);
+                            paint();
+                          });
+                          el.addEventListener('pointermove', (e) => {
+                            if (s.drag == null) return;
+                            s.drag = at(e);
+                            paint();
+                          });
+                          el.addEventListener('pointerup', (e) => {
+                            e.stopPropagation();
+                            if (s.drag == null) return;
+                            const i = info();
+                            const to = at(e);
+                            s.drag = null;
+                            if (i) {
+                              // Stop just short of the end so it doesn't skip to the next item
+                              const pos = Math.floor(Math.min(to * i.dur, Math.max(0, i.dur - 5)));
+                              s.hold = {id: i.id, pos: pos, until: Date.now() + 2500};
+                              (card._hass || hass).callService('media_player', 'media_seek', {
+                                entity_id: i.id, seek_position: pos
+                              });
+                            }
+                            paint();
+                          });
+                          el.addEventListener('pointercancel', () => { s.drag = null; paint(); });
+                          // Keep the card's own tap/hold handling out of it
+                          ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click'].forEach((t) =>
+                            el.addEventListener(t, (e) => e.stopPropagation(), {passive: true}));
+                        };
+                        // Tick every second; stop once the card has been removed.
+                        clearInterval(card._kodiSeekTimer);
+                        card._kodiSeekTimer = setInterval(() => {
+                          if (!card.isConnected) {
+                            if (card._kodiSeekSeen) clearInterval(card._kodiSeekTimer);
+                            return;
+                          }
+                          card._kodiSeekSeen = true;
+                          paint();
+                        }, 1000);
+                        setTimeout(paint, 50);
+                        return `<div style="display:flex; align-items:center; gap:12px; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;">
+                                  <span id="kodi-pt-cur" style="flex:none; text-align:left; color:white;"></span>
+                                  <div id="kodi-pt-seek" style="pointer-events:auto; flex:1 1 auto; min-width:0; position:relative; height:34px; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;">
+                                    <div style="position:absolute; left:0; right:0; top:12px; height:10px; border-radius:5px; overflow:hidden; background:rgba(255,255,255,0.15);">
+                                      <div class="fill" style="height:100%; width:0; background:var(--accent-color, #FFA500);"></div>
+                                    </div>
+                                    <div class="knob" style="position:absolute; top:5px; left:0; width:4px; height:24px; margin-left:-2px; border-radius:2px; background:white; box-shadow:0 0 3px rgba(0,0,0,0.5);"></div>
+                                    <div class="tip" style="display:none; position:absolute; bottom:38px; left:0; transform:translateX(-50%); padding:4px 10px; border-radius:8px; background:#3a434e; color:white; font-size:16px; font-weight:700; pointer-events:none;"></div>
+                                  </div>
+                                  <span id="kodi-pt-total" style="flex:none; text-align:right; color:rgba(255,255,255,0.6);"></span>
+                                </div>`;
+                      ]]]
+                  styles:
+                    card:
+                      - padding: 0px
+                      - background: none
+                      - border: none
+                      - box-shadow: none
+                      - overflow: visible
+                      - cursor: default
+                      - "--button-card-ripple-pressed-opacity": 0
+                      - "--button-card-ripple-hover-opacity": 0
+                    grid:
+                      - grid-template-areas: '"seek"'
+                      - grid-template-columns: minmax(0, 1fr)
+                      - overflow: visible
+                    custom_fields:
+                      seek:
+                        - overflow: visible
