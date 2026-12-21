@@ -1,9 +1,0 @@
-type: custom:bubble-card
-card_type: pop-up
-hash: '#seasons_popup'
-name: "Seasons"
-popup_style: classic
-icon: mdi:information-outline
-bg_blur: true
-cards:
-  - !include seasons_list.yaml

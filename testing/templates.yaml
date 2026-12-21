@@ -483,6 +483,65 @@ tmdb_filter_segment:
       - color: >-
           [[[ return variables.active ? '#111111' : 'white'; ]]]
 
+# Search tab: the TMDB keywords matching the last search
+# (sensor.tmdb_search_results, attribute keywords, from the "TMDB Search"
+# automation) as a sideways row of chips. A tap shows the movies and shows
+# tagged with that keyword (script.tmdb_discover_keyword).
+tmdb_keyword_list:
+  entity: sensor.tmdb_search_results
+  show_name: false
+  show_icon: false
+  show_state: false
+  tap_action:
+    action: javascript
+    javascript: "[[[ return; ]]]"
+  custom_fields:
+    kw: |
+      [[[
+        const card = this;
+        const h = () => card._hass || hass;
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+          ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        const a = entity?.attributes || {};
+        const list = Array.isArray(a.keywords) ? a.keywords : [];
+        setTimeout(() => {
+          const root = card.shadowRoot?.querySelector('.kw');
+          if (!root || root._wired) return;
+          root._wired = true;
+          ['touchstart', 'touchend', 'mousedown', 'mouseup'].forEach((t) =>
+            root.addEventListener(t, (e) => { if (e.target.closest('button')) e.stopPropagation(); }, {passive: true}));
+          root.addEventListener('click', (e) => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            e.stopPropagation();
+            h().callService('script', 'tmdb_discover_keyword', {keyword_id: b.dataset.id, name: b.dataset.name});
+            window.scrollTo({top: 0, behavior: 'smooth'});
+          });
+        }, 50);
+        if (!list.length) {
+          const msg = a.source ? 'Keywords come from a search: search for something first'
+                               : 'No keywords match this search';
+          return `<div class="kw" style="padding:18px 8px; text-align:center; font-size:14px; color:rgba(255,255,255,0.5);">${msg}</div>`;
+        }
+        const chips = list.map((k) =>
+          `<button data-id="${esc(k.id)}" data-name="${esc(k.name)}" style="all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:6px; height:38px; padding:0 14px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12); font-size:14px; font-weight:600; color:white; flex:none; white-space:nowrap;"><ha-icon icon="mdi:tag-outline" style="--mdc-icon-size:16px; color:var(--accent-color, #FFA500);"></ha-icon>${esc(k.name)}</button>`
+        ).join('');
+        return `<style>.kw::-webkit-scrollbar { display: none; }</style>
+                <div class="kw" style="pointer-events:auto; display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; padding:4px 2px;">${chips}</div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 0px
+      - background: none
+      - border: none
+      - box-shadow: none
+      - cursor: default
+      - '--button-card-ripple-pressed-opacity': 0
+      - '--button-card-ripple-hover-opacity': 0
+    grid:
+      - grid-template-areas: '"kw"'
+      - grid-template-columns: minmax(0, 1fr)
+
 # One result on the Search tab (search, genre or For You): poster, title,
 # chips for type / year / rating. Tapping it
 # opens the details pop-up. Variables come from a sensor.tmdb_search_results
@@ -730,6 +789,12 @@ tmdb_profile_select:
   show_name: false
   show_icon: false
   show_state: false
+  # compact: true drops the "Profile" label (for a narrow slot, like the
+  # Search tab's Genres / For You row)
+  variables:
+    compact: false
+    # Pill height in px (the Search tab sets 48 to match the search bar)
+    height: 44
   # The card takes taps (a tap_action of none would turn touch off for
   # everything in it) and opens the picker; the dropdown's own taps skip
   # the card's tap handling (below), which can keep iOS from opening it.
@@ -774,9 +839,9 @@ tmdb_profile_select:
             sel.addEventListener(t, (e) => e.stopPropagation(), {passive: true}));
         };
         setTimeout(sync, 50);
-        return `<div style="position:relative; pointer-events:auto; display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12);">
+        return `<div style="position:relative; pointer-events:auto; display:flex; align-items:center; gap:${variables.compact ? 6 : 10}px; height:${variables.height}px; padding:0 ${variables.compact ? 10 : 14}px; box-sizing:border-box; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12);">
                   <ha-icon icon="mdi:account-circle-outline" style="--mdc-icon-size:20px; color:rgba(255,255,255,0.8); flex:none;"></ha-icon>
-                  <span style="color:rgba(255,255,255,0.6); font-size:14px; flex:none;">Profile</span>
+                  ${variables.compact ? "" : `<span style="color:rgba(255,255,255,0.6); font-size:14px; flex:none;">Profile</span>`}
                   <span id="tmdb-profile-name" style="flex:1 1 auto; min-width:0; color:white; font-size:15px; font-weight:600; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
                   <ha-icon icon="mdi:chevron-down" style="--mdc-icon-size:20px; color:rgba(255,255,255,0.6); flex:none;"></ha-icon>
                   <select id="tmdb-profile" aria-label="Profile"
@@ -785,7 +850,7 @@ tmdb_profile_select:
       ]]]
   styles:
     card:
-      - padding: 2px 2px 0px 2px
+      - padding: "[[[ return variables.compact ? '0px' : '2px 2px 0px 2px'; ]]]"
       - '--button-card-ripple-pressed-opacity': 0
       - '--button-card-ripple-hover-opacity': 0
       - background: none
@@ -891,3 +956,607 @@ popup_list_row:
             [[[ return variables.in_list ? 'rgba(255, 82, 82, 0.15)' : 'color-mix(in srgb, var(--accent-color, #FFA500) 15%, transparent)'; ]]]
         - color: >-
             [[[ return variables.in_list ? '#ff6b6b' : 'var(--accent-color, #FFA500)'; ]]]
+
+# ───────────── Climate tab (views/climate.yaml) ─────────────
+# All cards share the dashboard look: glass cards (rgba white 0.05, 16-20px
+# corners), chips, and the accent colour for the active choice. Weather is
+# weather.knyc (NWS: current conditions, hourly and twice-daily forecasts).
+
+# Climate tab background: the weather sky behind the whole view, fixed to
+# the screen (views/climate.yaml). Colour follows the current conditions and
+# day / night (sun.sun); a light animated layer on top (drifting clouds,
+# rain, snow, stars, lightning; still when the device asks for reduced
+# motion). Cards above it need position: relative and z-index 1.
+climate_sky:
+  entity: weather.knyc
+  triggers_update:
+    - sun.sun
+  show_name: false
+  show_icon: false
+  show_state: false
+  tap_action:
+    action: none
+  variables:
+    # Sky: which look (clear, partly, cloudy, rain, storm, snow, fog), day or
+    # night (sun.sun), and the background gradient for that pair
+    sky_key: |
+      [[[
+        const K = {'sunny': 'clear', 'clear-night': 'clear', 'partlycloudy': 'partly', 'windy': 'partly', 'windy-variant': 'cloudy',
+                   'cloudy': 'cloudy', 'rainy': 'rain', 'pouring': 'rain', 'hail': 'rain', 'lightning': 'storm', 'lightning-rainy': 'storm',
+                   'snowy': 'snow', 'snowy-rainy': 'snow', 'fog': 'fog', 'exceptional': 'storm'};
+        return K[entity ? entity.state : ''] || 'cloudy';
+      ]]]
+    sky_day: |
+      [[[ return !(hass.states['sun.sun'] && hass.states['sun.sun'].state === 'below_horizon'); ]]]
+    sky_bg: |
+      [[[
+        const G = {
+          clear:   ['linear-gradient(180deg, #2a72c9 0%, #4f97e0 55%, #7db8ef 100%)', 'linear-gradient(180deg, #070d22 0%, #15214a 60%, #2a3a6b 100%)'],
+          partly:  ['linear-gradient(180deg, #3f74ad 0%, #6c9acb 60%, #9dbfe0 100%)', 'linear-gradient(180deg, #121a33 0%, #26324f 60%, #3c4867 100%)'],
+          cloudy:  ['linear-gradient(180deg, #56677a 0%, #7c8c9e 60%, #a3b0bf 100%)', 'linear-gradient(180deg, #1d222b 0%, #313845 60%, #474f5d 100%)'],
+          rain:    ['linear-gradient(180deg, #3a4b5d 0%, #56687b 60%, #75879a 100%)', 'linear-gradient(180deg, #141b25 0%, #253140 60%, #384656 100%)'],
+          storm:   ['linear-gradient(180deg, #2c2a40 0%, #46445f 60%, #615f7c 100%)', 'linear-gradient(180deg, #110f1d 0%, #23203a 60%, #3a3655 100%)'],
+          snow:    ['linear-gradient(180deg, #7d93ab 0%, #a3b5c8 60%, #c9d5e2 100%)', 'linear-gradient(180deg, #1f2838 0%, #3a4659 60%, #56637a 100%)'],
+          fog:     ['linear-gradient(180deg, #737c87 0%, #969ea7 60%, #b9bfc6 100%)', 'linear-gradient(180deg, #23272d 0%, #3a3f47 60%, #535962 100%)']
+        };
+        const g = G[variables.sky_key] || G.cloudy;
+        return variables.sky_day ? g[0] : g[1];
+      ]]]
+  custom_fields:
+    fx: |
+      [[[
+        try {
+        // Animated layer behind the content
+        const key = variables.sky_key, day = variables.sky_day;
+        const st = entity?.state || '';
+        const rnd = (i, n) => ((i * 9301 + 49297) % 233280) / 233280 * n;
+        let html = '';
+        if (key === 'clear' && !day) {
+          for (let i = 1; i <= 40; i++) {
+            html += `<i class="star" style="left:${rnd(i, 100)}%; top:${rnd(i * 7, 55)}%; width:${1 + rnd(i * 3, 2)}px; height:${1 + rnd(i * 3, 2)}px; animation-delay:${rnd(i * 5, 4)}s;"></i>`;
+          }
+        }
+        if (key === 'clear' && day) html += `<i class="sun"></i>`;
+        if (['partly', 'cloudy', 'rain', 'storm', 'snow', 'fog'].includes(key)) {
+          const n = key === 'partly' ? 3 : 5;
+          const a = key === 'partly' ? 0.16 : day ? 0.2 : 0.1;
+          for (let i = 1; i <= n; i++) {
+            html += `<i class="cloud" style="top:${-10 + rnd(i * 11, 45)}%; width:${180 + rnd(i * 13, 160)}px; height:${70 + rnd(i * 17, 50)}px; opacity:${a}; animation-duration:${50 + rnd(i * 19, 40)}s; animation-delay:-${rnd(i * 23, 60)}s;"></i>`;
+          }
+        }
+        if (key === 'rain' || key === 'storm') {
+          const n = st === 'pouring' || st === 'lightning-rainy' ? 70 : 40;
+          for (let i = 1; i <= n; i++) {
+            html += `<i class="drop" style="left:${rnd(i * 29, 100)}%; animation-duration:${0.6 + rnd(i * 31, 0.5)}s; animation-delay:-${rnd(i * 37, 2)}s;"></i>`;
+          }
+        }
+        if (key === 'storm' && st !== 'exceptional') html += `<i class="flash"></i>`;
+        if (key === 'snow') {
+          for (let i = 1; i <= 45; i++) {
+            const s = 3 + rnd(i * 41, 4);
+            html += `<i class="flake" style="left:${rnd(i * 43, 100)}%; width:${s}px; height:${s}px; animation-duration:${6 + rnd(i * 47, 6)}s; animation-delay:-${rnd(i * 53, 12)}s;"></i>`;
+          }
+        }
+        if (key === 'fog') html += `<i class="mist"></i><i class="mist" style="top:55%; animation-delay:-20s;"></i>`;
+        return `<style>
+                  .fx { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+                  .fx i { position:absolute; display:block; }
+                  .star { border-radius:50%; background:white; animation:twinkle 4s ease-in-out infinite; }
+                  .sun { width:320px; height:320px; right:-90px; top:-120px; border-radius:50%; background:radial-gradient(circle, rgba(255,236,170,0.55) 0%, rgba(255,220,120,0.18) 40%, transparent 70%); animation:glow 8s ease-in-out infinite; }
+                  .cloud { left:-40%; border-radius:999px; background:white; filter:blur(28px); animation:drift linear infinite; }
+                  .drop { top:-20%; width:1.5px; height:18px; background:linear-gradient(transparent, rgba(255,255,255,0.55)); animation:fall linear infinite; }
+                  .flake { top:-5%; border-radius:50%; background:rgba(255,255,255,0.85); filter:blur(0.5px); animation:snow linear infinite; }
+                  .flash { inset:0; background:white; opacity:0; animation:flash 9s infinite; }
+                  .mist { left:-50%; top:20%; width:200%; height:90px; background:linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent); filter:blur(20px); animation:mist 40s linear infinite; }
+                  @keyframes twinkle { 0%,100% { opacity:0.25; } 50% { opacity:0.95; } }
+                  @keyframes glow { 0%,100% { transform:scale(1); opacity:0.9; } 50% { transform:scale(1.08); opacity:1; } }
+                  @keyframes drift { from { transform:translateX(0); } to { transform:translateX(260%); } }
+                  @keyframes fall { from { transform:translate(0, 0); } to { transform:translate(-30px, 115vh); } }
+                  @keyframes snow { 0% { transform:translate(0, 0); } 50% { transform:translate(14px, 55vh); } 100% { transform:translate(-6px, 110vh); } }
+                  @keyframes flash { 0%,90%,94%,100% { opacity:0; } 91% { opacity:0.35; } 92% { opacity:0.05; } 93% { opacity:0.25; } }
+                  @keyframes mist { from { transform:translateX(0); } to { transform:translateX(25%); } }
+                  @media (prefers-reduced-motion: reduce) { .fx i { animation:none !important; } .flash { display:none; } }
+                </style><div class="fx">${html}<i style="inset:0; background:linear-gradient(180deg, transparent 45%, rgba(0,0,0,0.28) 100%);"></i></div>`;
+        } catch (e) {
+          return `<div style="position:relative; z-index:2; padding:8px; color:#fca5a5; font-size:12px; text-align:left;">fx: ${e.message}</div>`;
+        }
+      ]]]
+  styles:
+    card:
+      - position: fixed
+      - top: 0
+      - left: 0
+      - right: 0
+      - bottom: 0
+      - z-index: 0
+      - padding: 0px
+      - border: none
+      - border-radius: 0px
+      - box-shadow: none
+      - pointer-events: none
+      - overflow: hidden
+      - background: '[[[ return variables.sky_bg; ]]]'
+    grid:
+      - grid-template-areas: '"fx"'
+      - grid-template-columns: 1fr
+      - height: 100%
+    custom_fields:
+      fx:
+        - position: absolute
+        - inset: 0
+
+# Weather, Apple Weather style, on the view-wide sky (climate_sky): centred
+# place, big temperature, condition, H / L and chips (humidity, wind, air
+# quality, UV when available); then the hourly and 7-day forecasts as
+# translucent panels (climate_forecast with inset: true).
+climate_weather:
+  entity: weather.knyc
+  triggers_update:
+    - sun.sun
+    - sensor.weather_today_high
+    - sensor.weather_today_low
+    - sensor.jersey_city_fh_newjersey_usa_air_quality_index
+  show_name: false
+  show_icon: false
+  show_state: false
+  tap_action:
+    action: javascript
+    javascript: "[[[ return; ]]]"
+  custom_fields:
+    hero: |
+      [[[
+        try {
+        const LABEL = {'sunny': 'Sunny', 'clear-night': 'Clear', 'partlycloudy': 'Partly Cloudy', 'cloudy': 'Cloudy',
+          'rainy': 'Rain', 'pouring': 'Heavy Rain', 'snowy': 'Snow', 'snowy-rainy': 'Sleet', 'fog': 'Foggy', 'hail': 'Hail',
+          'lightning': 'Thunder', 'lightning-rainy': 'Thunderstorms', 'windy': 'Windy', 'windy-variant': 'Windy', 'exceptional': 'Weather Alert'};
+        const a = entity?.attributes || {};
+        const st = hass.states;
+        const num = (id) => { const v = parseFloat(st[id]?.state); return isNaN(v) ? null : Math.round(v); };
+        const hi = num('sensor.weather_today_high'), lo = num('sensor.weather_today_low');
+        const temp = a.temperature != null ? Math.round(a.temperature) : '—';
+        const place = 'Jersey City';
+        const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+        const dir = a.wind_bearing != null ? dirs[Math.floor(((Number(a.wind_bearing) + 11.25) % 360) / 22.5)] : '';
+        const aqi = num('sensor.jersey_city_fh_newjersey_usa_air_quality_index');
+        const aqiInfo = aqi == null ? null
+          : aqi <= 50 ? ['Good', '#86efac'] : aqi <= 100 ? ['Moderate', '#fde047'] : aqi <= 150 ? ['Unhealthy (SG)', '#fdba74']
+          : aqi <= 200 ? ['Unhealthy', '#fca5a5'] : aqi <= 300 ? ['Very Unhealthy', '#d8b4fe'] : ['Hazardous', '#c084fc'];
+        const uv = a.uv_index != null ? Number(a.uv_index) : null;
+        const uvInfo = uv == null ? null : uv <= 2 ? 'Low' : uv <= 5 ? 'Moderate' : uv <= 7 ? 'High' : uv <= 10 ? 'Very High' : 'Extreme';
+        const chip = (ic, text, c = 'white') =>
+          `<span style="display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 11px; border-radius:999px; background:rgba(0,0,0,0.16); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,0.12); font-size:13px; font-weight:600; color:white; white-space:nowrap;"><ha-icon icon="${ic}" style="--mdc-icon-size:15px; color:${c};"></ha-icon>${text}</span>`;
+        const chips = [
+          a.humidity != null ? chip('mdi:water-percent', `${Math.round(a.humidity)}%`) : '',
+          a.wind_speed != null ? chip('mdi:weather-windy', `${Math.round(a.wind_speed)} mph ${dir}`) : '',
+          aqiInfo ? chip('mdi:air-filter', `AQI ${aqi} · ${aqiInfo[0]}`, aqiInfo[1]) : '',
+          uvInfo ? chip('mdi:sun-wireless', `UV ${uv} · ${uvInfo}`) : ''
+        ].join('');
+        const sh = 'text-shadow:0 1px 8px rgba(0,0,0,0.25);';
+        return `<div style="display:flex; flex-direction:column; align-items:center; text-align:center; color:white; padding:14px 0 6px 0;">
+                  <div style="font-size:22px; font-weight:700; ${sh}">${place}</div>
+                  <div style="font-size:76px; font-weight:700; line-height:1; margin:6px 0 4px 16px; ${sh}">${temp}°</div>
+                  <div style="font-size:16px; font-weight:600; opacity:0.9; ${sh}">${LABEL[entity?.state] || entity?.state || ''}</div>
+                  <div style="font-size:15px; font-weight:600; margin-top:2px; opacity:0.85; ${sh}">${hi != null ? `H:${hi}°` : ''}&nbsp;&nbsp;${lo != null ? `L:${lo}°` : ''}</div>
+                  <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-top:14px;">${chips}</div>
+                </div>`;
+        } catch (e) {
+          return `<div style="position:relative; z-index:2; padding:8px; color:#fca5a5; font-size:12px; text-align:left;">hero: ${e.message}</div>`;
+        }
+      ]]]
+    hourly:
+      card:
+        type: custom:button-card
+        template: climate_forecast
+        variables:
+          kind: hourly
+          inset: true
+          title: Hourly Forecast
+          title_icon: mdi:clock-outline
+    daily:
+      card:
+        type: custom:button-card
+        template: climate_forecast
+        variables:
+          kind: daily
+          inset: true
+          title: 7-Day Forecast
+          title_icon: mdi:calendar-blank-outline
+  styles:
+    card:
+      # Transparent: the sky is the view background (climate_sky)
+      - overflow: visible
+      - padding: 0px
+      - border: none
+      - box-shadow: none
+      - cursor: default
+      - background: none
+      - '--button-card-ripple-pressed-opacity': 0
+      - '--button-card-ripple-hover-opacity': 0
+    grid:
+      - grid-template-areas: '"hero" "hourly" "daily"'
+      - grid-template-columns: minmax(0, 1fr)
+      - row-gap: 10px
+    custom_fields:
+      hourly:
+        - min-width: 0
+      daily:
+        - min-width: 0
+
+# Forecast from weather.knyc's live forecast subscription (the same one the
+# built-in weather cards use). variables.kind: 'hourly' (a sideways row of
+# the next 24 hours: time, icon, temperature, chance of rain) or 'daily'
+# (NWS day / night halves joined into days: icon, chance of rain, low-high
+# range bar). The forecast is kept on the card and drawn straight into it.
+climate_forecast:
+  entity: weather.knyc
+  show_name: false
+  show_icon: false
+  show_state: false
+  variables:
+    kind: hourly
+    # inset: a translucent panel inside climate_weather; title / title_icon:
+    # a small uppercase header above the forecast
+    inset: false
+    title: ''
+    title_icon: ''
+  tap_action:
+    action: javascript
+    javascript: "[[[ return; ]]]"
+  custom_fields:
+    fc: |
+      [[[
+        const card = this;
+        const kind = variables.kind === 'daily' ? 'daily' : 'hourly';
+        const WX = {
+          'sunny': ['mdi:weather-sunny', '#fbbf24'], 'clear-night': ['mdi:weather-night', '#c7d2fe'],
+          'partlycloudy': ['mdi:weather-partly-cloudy', '#e2e8f0'], 'cloudy': ['mdi:weather-cloudy', '#cbd5e1'],
+          'rainy': ['mdi:weather-rainy', '#60a5fa'], 'pouring': ['mdi:weather-pouring', '#3b82f6'],
+          'snowy': ['mdi:weather-snowy', '#f1f5f9'], 'snowy-rainy': ['mdi:weather-snowy-rainy', '#93c5fd'],
+          'fog': ['mdi:weather-fog', '#cbd5e1'], 'hail': ['mdi:weather-hail', '#a5f3fc'],
+          'lightning': ['mdi:weather-lightning', '#c084fc'], 'lightning-rainy': ['mdi:weather-lightning-rainy', '#c084fc'],
+          'windy': ['mdi:weather-windy', '#99f6e4'], 'windy-variant': ['mdi:weather-windy-variant', '#99f6e4'],
+          'exceptional': ['mdi:alert-circle-outline', '#f87171']
+        };
+        const wx = (c, day = true) => {
+          if (c === 'sunny' && !day) c = 'clear-night';
+          if (c === 'partlycloudy' && !day) return ['mdi:weather-night-partly-cloudy', '#c7d2fe'];
+          return WX[c] || ['mdi:weather-cloudy', '#cbd5e1'];
+        };
+        const rain = (p) => p >= 10
+          ? `<span style="font-size:12px; font-weight:700; color:#7dd3fc;">${Math.round(p)}%</span>`
+          : `<span style="font-size:12px; color:transparent;">0%</span>`;
+        const draw = (fc) => {
+          if (!fc || !fc.length) {
+            return `<div style="padding:18px; text-align:center; color:rgba(255,255,255,0.5); font-size:14px;">Loading forecast…</div>`;
+          }
+          if (kind === 'hourly') {
+            const tiles = fc.slice(0, 24).map((f, i) => {
+              const d = new Date(f.datetime);
+              const t = i === 0 ? 'Now' : d.toLocaleTimeString([], {hour: 'numeric'}).replace(':00', '').replace(' ', '');
+              // Hourly has no day / night flag: treat 7 AM-5 PM as day
+              const [ic, col] = wx(f.condition, f.is_daytime ?? (d.getHours() >= 7 && d.getHours() < 17));
+              return `<div style="flex:none; width:52px; display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 0; border-radius:16px; ${i === 0 ? 'background:rgba(255,255,255,0.08);' : ''}">
+                        <span style="font-size:12px; font-weight:600; color:rgba(255,255,255,${i === 0 ? '0.95' : '0.6'});">${t}</span>
+                        <ha-icon icon="${ic}" style="--mdc-icon-size:24px; color:${col};"></ha-icon>
+                        <span style="font-size:15px; font-weight:700; color:white;">${Math.round(f.temperature)}°</span>
+                        ${rain(Number(f.precipitation_probability) || 0)}
+                      </div>`;
+            }).join('');
+            return `<style>.row::-webkit-scrollbar { display: none; }</style>
+                    <div class="row" style="pointer-events:auto; display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain;">${tiles}</div>`;
+          }
+          // Daily: join NWS's day (high) and night (low) halves by local date
+          const days = [];
+          const byKey = {};
+          fc.forEach((f) => {
+            const d = new Date(f.datetime);
+            const key = d.toDateString();
+            let day = byKey[key];
+            if (!day) { day = byKey[key] = {date: d, hi: null, lo: null, cond: null, night: null, p: 0}; days.push(day); }
+            if (f.is_daytime === false) { day.lo = f.temperature; day.night = f.condition; }
+            else { day.hi = f.temperature; day.cond = f.condition; }
+            if (f.templow != null) day.lo = f.templow;
+            day.p = Math.max(day.p, Number(f.precipitation_probability) || 0);
+          });
+          // Today: fill the missing half from the today high / low sensors
+          const st = card._hass?.states || hass.states;
+          const sv = (id) => { const v = parseFloat(st[id]?.state); return isNaN(v) ? null : v; };
+          if (days.length && days[0].date.toDateString() === new Date().toDateString()) {
+            if (days[0].hi == null) days[0].hi = sv('sensor.weather_today_high');
+            if (days[0].lo == null) days[0].lo = sv('sensor.weather_today_low');
+          }
+          const list = days.slice(0, 7);
+          const vals = list.flatMap((d) => [d.hi, d.lo]).filter((v) => v != null);
+          const min = Math.min(...vals), max = Math.max(...vals), span = Math.max(max - min, 1);
+          return list.map((d, i) => {
+            const name = i === 0 ? 'Today' : d.date.toLocaleDateString([], {weekday: 'short'});
+            const [ic, col] = wx(d.cond || d.night, !!d.cond);
+            const lo = d.lo ?? d.hi, hi = d.hi ?? d.lo;
+            const left = (lo - min) / span * 100, width = Math.max((hi - lo) / span * 100, 4);
+            return `<div style="display:grid; grid-template-columns:52px 30px 36px 34px minmax(0,1fr) 34px; align-items:center; column-gap:8px; height:44px; ${i ? 'border-top:1px solid rgba(255,255,255,0.12);' : ''}">
+                      <span style="font-size:15px; font-weight:600; color:white;">${name}</span>
+                      <ha-icon icon="${ic}" style="--mdc-icon-size:24px; color:${col};"></ha-icon>
+                      ${rain(d.p)}
+                      <span style="font-size:15px; font-weight:600; color:rgba(255,255,255,0.55); text-align:right;">${Math.round(lo)}°</span>
+                      <div style="position:relative; height:6px; border-radius:3px; background:rgba(255,255,255,0.1);">
+                        <div style="position:absolute; top:0; bottom:0; left:${left}%; width:${width}%; border-radius:3px; background:linear-gradient(90deg, #60a5fa, #fbbf24 60%, #fb923c);"></div>
+                      </div>
+                      <span style="font-size:15px; font-weight:700; color:white;">${Math.round(hi)}°</span>
+                    </div>`;
+          }).join('');
+        };
+        // Subscribe once per card; redraw in place when a forecast arrives
+        if (!card._fcSub && (card._hass || hass)?.connection) {
+          card._fcSub = true;
+          (card._hass || hass).connection.subscribeMessage((msg) => {
+            card._fc = msg.forecast || [];
+            const box = card.shadowRoot?.querySelector('#fc-box');
+            if (box) box.innerHTML = draw(card._fc);
+          }, {type: 'weather/subscribe_forecast', entity_id: 'weather.knyc', forecast_type: kind === 'daily' ? 'twice_daily' : 'hourly'})
+            .catch(() => { card._fcSub = false; });
+        }
+        const head = variables.title
+          ? `<div style="display:flex; align-items:center; gap:6px; padding:2px 2px 8px 2px; margin-bottom:4px; border-bottom:1px solid rgba(255,255,255,0.14); font-size:12px; font-weight:600; letter-spacing:0.4px; text-transform:uppercase; color:rgba(255,255,255,0.7);">${variables.title_icon ? `<ha-icon icon="${variables.title_icon}" style="--mdc-icon-size:15px;"></ha-icon>` : ""}${variables.title}</div>`
+          : "";
+        return `${head}<div id="fc-box" style="text-align:left;">${draw(card._fc)}</div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 10px 12px
+      - border-radius: 20px
+      - background: "[[[ return variables.inset ? 'rgba(0, 0, 0, 0.16)' : 'rgba(255, 255, 255, 0.05)'; ]]]"
+      - backdrop-filter: "[[[ return variables.inset ? 'blur(12px)' : 'none'; ]]]"
+      - -webkit-backdrop-filter: "[[[ return variables.inset ? 'blur(12px)' : 'none'; ]]]"
+      - border: "[[[ return variables.inset ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(255, 255, 255, 0.08)'; ]]]"
+      - box-shadow: none
+      - cursor: default
+      - '--button-card-ripple-pressed-opacity': 0
+      - '--button-card-ripple-hover-opacity': 0
+    grid:
+      - grid-template-areas: '"fc"'
+      - grid-template-columns: minmax(0, 1fr)
+    custom_fields:
+      fc:
+        - min-width: 0
+
+# One room's thermostat: name, what it's doing, current temperature and
+# humidity; steppers for the target (heat and cool targets in Auto); mode
+# pills Off / Heat / Cool / Auto (the active one filled with the accent, like
+# the Search tab's segment). variables.window: that room's window sensor (a
+# warning shows while it's open). Taps on the steppers show the new target
+# at once and send it 1s after the last tap.
+climate_room:
+  show_name: false
+  show_icon: false
+  show_state: false
+  variables:
+    window: ''
+    name: ''
+  tap_action:
+    action: javascript
+    javascript: "[[[ return; ]]]"
+  hold_action:
+    action: more-info
+  custom_fields:
+    room: |
+      [[[
+        const card = this;
+        const h = () => card._hass || hass;
+        const eid = entity?.entity_id;
+        const a = entity?.attributes || {};
+        const mode = entity?.state || 'off';
+        const step = Number(a.target_temp_step) || 1;
+        const minT = Number(a.min_temp) || 50, maxT = Number(a.max_temp) || 90;
+        // Targets: pending taps win until the thermostat reports them
+        const pend = card._pend || {};
+        const val = (k) => pend[k] != null ? pend[k] : a[k];
+        const action = a.hvac_action || (mode === 'off' ? 'off' : 'idle');
+        const ACT = {heating: ['Heating', '#fb923c', 'mdi:fire'], cooling: ['Cooling', '#60a5fa', 'mdi:snowflake'],
+                     idle: ['Idle', 'rgba(255,255,255,0.6)', 'mdi:thermostat'], off: ['Off', 'rgba(255,255,255,0.45)', 'mdi:power'],
+                     fan: ['Fan', '#5eead4', 'mdi:fan'], drying: ['Drying', '#fbbf24', 'mdi:water-off']};
+        const [actLabel, actColor, actIcon] = ACT[action] || [action, 'rgba(255,255,255,0.6)', 'mdi:thermostat'];
+        const win = variables.window && h().states[variables.window]?.state === 'on';
+        const stepper = (key, label, color) => {
+          const v = val(key);
+          return `<div style="flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:6px; border-radius:16px; background:rgba(255,255,255,0.06);">
+                    <button class="b" data-k="${key}" data-d="-1" aria-label="Lower ${label}" style="all:unset; cursor:pointer; flex:none; width:38px; height:38px; border-radius:12px; display:grid; place-items:center; background:rgba(255,255,255,0.08);"><ha-icon icon="mdi:minus" style="--mdc-icon-size:20px; color:white;"></ha-icon></button>
+                    <div style="text-align:center; min-width:0;">
+                      <div style="font-size:11px; font-weight:600; letter-spacing:0.3px; color:${color}; text-transform:uppercase;">${label}</div>
+                      <div id="v-${key}" style="font-size:22px; font-weight:700; color:white; line-height:1.1;">${v != null ? Math.round(v) : '—'}°</div>
+                    </div>
+                    <button class="b" data-k="${key}" data-d="1" aria-label="Raise ${label}" style="all:unset; cursor:pointer; flex:none; width:38px; height:38px; border-radius:12px; display:grid; place-items:center; background:rgba(255,255,255,0.08);"><ha-icon icon="mdi:plus" style="--mdc-icon-size:20px; color:white;"></ha-icon></button>
+                  </div>`;
+        };
+        const targets = mode === 'heat_cool'
+          ? stepper('target_temp_low', 'Heat to', '#fb923c') + stepper('target_temp_high', 'Cool to', '#60a5fa')
+          : mode === 'heat' ? stepper('temperature', 'Heat to', '#fb923c')
+          : mode === 'cool' ? stepper('temperature', 'Cool to', '#60a5fa')
+          : `<div style="flex:1; padding:14px; border-radius:16px; background:rgba(255,255,255,0.06); text-align:center; font-size:14px; color:rgba(255,255,255,0.5);">Thermostat is off</div>`;
+        const MODES = [['off', 'Off', 'mdi:power'], ['heat', 'Heat', 'mdi:fire'], ['cool', 'Cool', 'mdi:snowflake'], ['heat_cool', 'Auto', 'mdi:sun-snowflake-variant']]
+          .filter(([m]) => (a.hvac_modes || []).includes(m));
+        const pills = MODES.map(([m, label, ic]) => {
+          const on = m === mode;
+          return `<button class="m" data-m="${m}" style="all:unset; cursor:pointer; flex:1 1 0; height:36px; border-radius:999px; display:flex; align-items:center; justify-content:center; gap:6px; font-size:14px; font-weight:600; background:${on ? 'var(--accent-color, #FFA500)' : 'transparent'}; color:${on ? '#111' : 'white'};"><ha-icon icon="${ic}" style="--mdc-icon-size:17px; color:${on ? '#111' : 'rgba(255,255,255,0.8)'};"></ha-icon>${label}</button>`;
+        }).join('');
+        // Wire taps once per element (event delegation survives redraws)
+        setTimeout(() => {
+          const root = card.shadowRoot?.querySelector('.room');
+          if (!root || root._wired) return;
+          root._wired = true;
+          ['touchstart', 'touchend', 'mousedown', 'mouseup'].forEach((t) =>
+            root.addEventListener(t, (e) => { if (e.target.closest('button')) e.stopPropagation(); }, {passive: true}));
+          root.addEventListener('click', (e) => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            e.stopPropagation();
+            const st = h().states[eid];
+            const at = st?.attributes || {};
+            if (b.classList.contains('m')) {
+              h().callService('climate', 'set_hvac_mode', {entity_id: eid, hvac_mode: b.dataset.m});
+              return;
+            }
+            const k = b.dataset.k;
+            card._pend = card._pend || {};
+            const cur = card._pend[k] != null ? card._pend[k] : Number(at[k]);
+            let nv = Math.min(Math.max(cur + Number(b.dataset.d) * step, minT), maxT);
+            // Auto: keep heat-to below cool-to
+            if (k === 'target_temp_low') nv = Math.min(nv, (card._pend.target_temp_high ?? Number(at.target_temp_high)) - 2);
+            if (k === 'target_temp_high') nv = Math.max(nv, (card._pend.target_temp_low ?? Number(at.target_temp_low)) + 2);
+            card._pend[k] = nv;
+            const el = card.shadowRoot.querySelector(`#v-${k}`);
+            if (el) el.textContent = `${Math.round(nv)}°`;
+            clearTimeout(card._sendT);
+            card._sendT = setTimeout(() => {
+              const p = card._pend || {};
+              const s = h().states[eid]?.attributes || {};
+              const data = {entity_id: eid};
+              if (h().states[eid]?.state === 'heat_cool') {
+                data.target_temp_low = p.target_temp_low ?? s.target_temp_low;
+                data.target_temp_high = p.target_temp_high ?? s.target_temp_high;
+              } else {
+                data.temperature = p.temperature ?? s.temperature;
+              }
+              h().callService('climate', 'set_temperature', data);
+              // Show the sent values until the thermostat reports back
+              setTimeout(() => { card._pend = {}; }, 6000);
+            }, 1000);
+          });
+        }, 50);
+        const cur = a.current_temperature != null ? Math.round(a.current_temperature) : '—';
+        return `<div class="room" style="pointer-events:auto; display:flex; flex-direction:column; gap:12px; text-align:left;">
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="flex:none; width:44px; height:44px; border-radius:14px; display:grid; place-items:center; background:color-mix(in srgb, ${actColor} 18%, transparent);">
+                      <ha-icon icon="${actIcon}" style="--mdc-icon-size:24px; color:${actColor};"></ha-icon>
+                    </div>
+                    <div style="flex:1 1 auto; min-width:0;">
+                      <div style="font-size:17px; font-weight:700; color:white;">${variables.name || a.friendly_name || ''}</div>
+                      <div style="font-size:13px; color:rgba(255,255,255,0.6); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><span style="color:${actColor}; font-weight:600;">${actLabel}</span>${a.current_humidity != null ? ` · ${Math.round(a.current_humidity)}% humidity` : ''}</div>
+                    </div>
+                    <div style="flex:none; font-size:34px; font-weight:700; color:white; line-height:1;">${cur}°</div>
+                  </div>
+                  ${win ? `<div style="display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:14px; background:rgba(248,113,113,0.12); border:1px solid rgba(248,113,113,0.3); color:#fca5a5; font-size:13px; font-weight:600;"><ha-icon icon="mdi:window-open-variant" style="--mdc-icon-size:18px;"></ha-icon>Window is open</div>` : ''}
+                  <div style="display:flex; gap:8px;">${targets}</div>
+                  <div style="display:flex; gap:4px; padding:4px; border-radius:999px; background:rgba(255,255,255,0.06);">${pills}</div>
+                </div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 14px
+      - border-radius: 20px
+      - background: rgba(0, 0, 0, 0.16)
+      - backdrop-filter: blur(12px)
+      - -webkit-backdrop-filter: blur(12px)
+      - border: 1px solid rgba(255, 255, 255, 0.12)
+      - box-shadow: none
+      - cursor: default
+      - '--button-card-ripple-pressed-opacity': 0
+      - '--button-card-ripple-hover-opacity': 0
+    grid:
+      - grid-template-areas: '"room"'
+      - grid-template-columns: minmax(0, 1fr)
+
+# Humidity control: on / off (script.toggle_humidity_reset, state from
+# input_boolean.humidity_lock), a warning while a window is open, and the
+# allowed range as two sliders (input_number.humidity_minimum_dashboard and
+# _maximum_dashboard), dimmed while off. A slider sends its value on release.
+climate_humidity:
+  entity: input_boolean.humidity_lock
+  triggers_update:
+    - input_number.humidity_minimum_dashboard
+    - input_number.humidity_maximum_dashboard
+    - binary_sensor.aqara_bedroom_window_sensor_contact
+    - binary_sensor.aqara_living_window_sensor_contact
+  show_name: false
+  show_icon: false
+  show_state: false
+  tap_action:
+    action: javascript
+    javascript: "[[[ return; ]]]"
+  custom_fields:
+    hum: |
+      [[[
+        const card = this;
+        const h = () => card._hass || hass;
+        const st = hass.states;
+        const on = entity?.state === 'on';
+        const MIN = 'input_number.humidity_minimum_dashboard', MAX = 'input_number.humidity_maximum_dashboard';
+        const bed = st['binary_sensor.aqara_bedroom_window_sensor_contact']?.state === 'on';
+        const liv = st['binary_sensor.aqara_living_window_sensor_contact']?.state === 'on';
+        const warn = bed && liv ? 'Both windows are open' : bed ? 'Bedroom window is open' : liv ? 'Living room window is open' : '';
+        const slider = (id, label, color) => {
+          const s = st[id] || {}; const at = s.attributes || {};
+          const v = Number(s.state) || 0, lo = Number(at.min) || 0, hi = Number(at.max) || 100;
+          const pct = (v - lo) / Math.max(hi - lo, 1) * 100;
+          return `<div style="display:flex; flex-direction:column; gap:6px;">
+                    <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600;">
+                      <span style="color:rgba(255,255,255,0.7);">${label}</span>
+                      <span class="out" style="color:white;">${Math.round(v)}%</span>
+                    </div>
+                    <input type="range" data-e="${id}" min="${lo}" max="${hi}" step="${Number(at.step) || 1}" value="${v}" ${on ? '' : 'disabled'}
+                      style="--c:${color}; --p:${pct}%; width:100%;">
+                  </div>`;
+        };
+        setTimeout(() => {
+          const root = card.shadowRoot?.querySelector('.hum');
+          if (!root || root._wired) return;
+          root._wired = true;
+          ['touchstart', 'touchend', 'touchmove', 'mousedown', 'mouseup', 'pointerdown'].forEach((t) =>
+            root.addEventListener(t, (e) => { if (e.target.closest('input,button')) e.stopPropagation(); }, {passive: true}));
+          root.addEventListener('input', (e) => {
+            const r = e.target.closest('input[type=range]');
+            if (!r) return;
+            const pct = (r.value - r.min) / Math.max(r.max - r.min, 1) * 100;
+            r.style.setProperty('--p', `${pct}%`);
+            r.parentElement.querySelector('.out').textContent = `${Math.round(r.value)}%`;
+          });
+          root.addEventListener('change', (e) => {
+            const r = e.target.closest('input[type=range]');
+            if (r) h().callService('input_number', 'set_value', {entity_id: r.dataset.e, value: Number(r.value)});
+          });
+          root.addEventListener('click', (e) => {
+            if (!e.target.closest('.tog')) return;
+            e.stopPropagation();
+            h().callService('script', 'toggle_humidity_reset', {});
+          });
+        }, 50);
+        return `<style>
+                  input[type=range] { -webkit-appearance:none; appearance:none; height:8px; border-radius:4px; outline:none; margin:6px 0;
+                    background:linear-gradient(90deg, var(--c) 0 var(--p), rgba(255,255,255,0.12) var(--p) 100%); }
+                  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:24px; height:24px; border-radius:50%; background:white; box-shadow:0 2px 8px rgba(0,0,0,0.5); cursor:pointer; }
+                  input[type=range]::-moz-range-thumb { width:24px; height:24px; border:none; border-radius:50%; background:white; box-shadow:0 2px 8px rgba(0,0,0,0.5); cursor:pointer; }
+                  input[type=range]:disabled { opacity:0.4; }
+                </style>
+                <div class="hum" style="pointer-events:auto; display:flex; flex-direction:column; gap:12px; text-align:left;">
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="flex:none; width:44px; height:44px; border-radius:14px; display:grid; place-items:center; background:${on ? 'rgba(103,232,249,0.16)' : 'rgba(255,255,255,0.06)'};">
+                      <ha-icon icon="mdi:water-percent" style="--mdc-icon-size:24px; color:${on ? '#67e8f9' : 'rgba(255,255,255,0.45)'};"></ha-icon>
+                    </div>
+                    <div style="flex:1 1 auto; min-width:0;">
+                      <div style="font-size:17px; font-weight:700; color:white;">Humidity Control</div>
+                      <div style="font-size:13px; color:rgba(255,255,255,0.6);">${on ? `Keeping ${Math.round(Number(st[MIN]?.state))}–${Math.round(Number(st[MAX]?.state))}%` : 'Off'}</div>
+                    </div>
+                    <button class="tog" aria-label="Humidity control on or off" style="all:unset; cursor:pointer; flex:none; height:34px; padding:0 16px; border-radius:999px; font-size:14px; font-weight:700;
+                      background:${on ? 'var(--accent-color, #FFA500)' : 'rgba(255,255,255,0.08)'}; color:${on ? '#111' : 'white'};">${on ? 'On' : 'Off'}</button>
+                  </div>
+                  ${warn ? `<div style="display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:14px; background:rgba(248,113,113,0.12); border:1px solid rgba(248,113,113,0.3); color:#fca5a5; font-size:13px; font-weight:600;"><ha-icon icon="mdi:window-open-variant" style="--mdc-icon-size:18px;"></ha-icon>${warn}</div>` : ''}
+                  <div style="display:flex; flex-direction:column; gap:8px; ${on ? '' : 'opacity:0.6;'}">
+                    ${slider(MIN, 'Minimum', 'var(--primary-color)')}
+                    ${slider(MAX, 'Maximum', 'var(--accent-color, #FFA500)')}
+                  </div>
+                </div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 14px
+      - border-radius: 20px
+      - background: rgba(0, 0, 0, 0.16)
+      - backdrop-filter: blur(12px)
+      - -webkit-backdrop-filter: blur(12px)
+      - border: 1px solid rgba(255, 255, 255, 0.12)
+      - box-shadow: none
+      - cursor: default
+      - '--button-card-ripple-pressed-opacity': 0
+      - '--button-card-ripple-hover-opacity': 0
+    grid:
+      - grid-template-areas: '"hum"'
+      - grid-template-columns: minmax(0, 1fr)

@@ -22,7 +22,8 @@ cards:
   - !include ../popups/seasons.yaml
   - !include ../popups/tmdb_genres.yaml
 
-  # Header: title, search bar, Genres / For You. All three fill the same
+  # Header: title, search bar (with the Profile dropdown beside it), Genres /
+  # For You. Search, Genres and For You fill the same
   # results below (sensor.tmdb_search_results):
   #   search bar  input_text.tmdb_search -> "TMDB Search" automation
   #   Genres      #tmdb_genres_popup -> script.tmdb_discover_genre
@@ -203,7 +204,7 @@ cards:
                       <div style="position:relative; pointer-events:auto;">
                         <div id="tmdb-box" style="display:flex; align-items:center; gap:10px; height:48px; padding:0 8px 0 14px; border-radius:14px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.12);">
                           <ha-icon icon="mdi:magnify" style="--mdc-icon-size:22px; color:rgba(255,255,255,0.6); flex:none;"></ha-icon>
-                          <input id="tmdb-q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" placeholder="Search movies and TV"
+                          <input id="tmdb-q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" placeholder="Search"
                                  style="flex:1 1 auto; min-width:0; height:100%; border:none; background:none; color:white; font-size:16px; font-family:inherit; -webkit-appearance:none; appearance:none;">
                           <div id="tmdb-clear" style="display:none; flex:none; width:32px; height:32px; align-items:center; justify-content:center; cursor:pointer;">
                             <ha-icon icon="mdi:close-circle" style="--mdc-icon-size:20px; color:rgba(255,255,255,0.5);"></ha-icon>
@@ -211,6 +212,16 @@ cards:
                         </div>
                       </div>`;
             ]]]
+          # Profile (tmdb_profile_select, compact): the dashboard-wide Kodi
+          # profile, to the right of the box. Its dropdown keeps its taps to
+          # itself, so it never focuses the box.
+          prof:
+            card:
+              type: custom:button-card
+              template: tmdb_profile_select
+              variables:
+                compact: true
+                height: 48
         styles:
           card:
             - padding: 4px 2px 0px 2px
@@ -222,12 +233,16 @@ cards:
             - box-shadow: none
             - overflow: visible
           grid:
-            - grid-template-areas: '"bar"'
-            - grid-template-columns: minmax(0, 1fr)
+            - grid-template-areas: '"bar prof"'
+            - grid-template-columns: minmax(0, 1fr) auto
+            - column-gap: 8px
+            - align-items: start
             - overflow: visible
           custom_fields:
             bar:
               - overflow: visible
+            prof:
+              - max-width: 45vw
 
       # Genres / For You. The one whose results are showing is highlighted.
       - type: grid
@@ -253,12 +268,7 @@ cards:
               action: call-service
               service: script.tmdb_recommendations
 
-      # Profile (tmdb_profile_select): the dashboard-wide Kodi profile.
-      - type: custom:button-card
-        template: tmdb_profile_select
-
-      # All / Movies / Shows: which lists show (input_select.tmdb_results_filter).
-      # Applies to search results, genres and For You alike.
+      # Movies / Shows: which results show (input_select.tmdb_results_filter).
       - type: custom:mod-card
         card_mod:
           style: |
@@ -278,9 +288,8 @@ cards:
             padding: 0px
             card_margin: 0px
             grid-gap: 4px
-            grid-template-columns: repeat(3, minmax(0, 1fr))
+            grid-template-columns: repeat(2, minmax(0, 1fr))
           cards:
-            - {type: 'custom:button-card', template: tmdb_filter_segment, name: All, icon: 'mdi:view-grid-outline'}
             - {type: 'custom:button-card', template: tmdb_filter_segment, name: Movies, icon: 'mdi:movie'}
             - {type: 'custom:button-card', template: tmdb_filter_segment, name: Shows, icon: 'mdi:television'}
   - type: custom:mod-card
@@ -325,6 +334,7 @@ cards:
               if (f === 'Shows' && !tv && mv) return `No shows here: ${mv} movie${mv === 1 ? '' : 's'} hidden by the filter`;
               const page = Number(a.page) || 1;
               const pg = page > 1 ? `Page ${page}` : '';
+              if (a.source === 'keyword') return ['Movies and shows with this keyword', pg].filter(Boolean).join(' · ');
               if (a.source === 'recommendations' && entity.state !== 'Trending this week') return ['Based on what this profile watched recently', pg].filter(Boolean).join(' · ');
               if (pg) return pg;
               return ''; ]]]
@@ -349,24 +359,27 @@ cards:
             - text-align: left
             - font-size: 13px
             - color: rgba(255, 255, 255, 0.5)
-      # Results: one tmdb_result_item card per row, shows then movies.
-      - type: custom:bubble-card
-        card_type: separator
-        name: TV Shows
+      # Keywords matching the search (tmdb_keyword_list): a sideways row of
+      # chips above the results; a tap shows what the keyword is on. Only
+      # while a search has keywords.
+      - type: custom:button-card
+        template: tmdb_keyword_list
         visibility:
           - condition: template
-            value_template: "{{ (state_attr('sensor.tmdb_search_results', 'tv_shows') or []) | count > 0 }}"
-          - condition: state
-            entity: input_select.tmdb_results_filter
-            state_not: Movies
-        icon: mdi:television
+            value_template: >-
+              {{ (state_attr('sensor.tmdb_search_results', 'keywords') or []) | count > 0
+                 and not state_attr('sensor.tmdb_search_results', 'loading') }}
+      # Results: one tmdb_result_item card per row, for the filter (Shows or
+      # Movies; both while it is All, an older choice the iPad still offers).
       - type: custom:auto-entities
         visibility:
           - condition: template
             value_template: "{{ (state_attr('sensor.tmdb_search_results', 'tv_shows') or []) | count > 0 }}"
           - condition: state
             entity: input_select.tmdb_results_filter
-            state_not: Movies
+            state:
+              - Shows
+              - All
         card:
           type: grid
           columns: 1
@@ -396,23 +409,15 @@ cards:
               }] %}
             {% endfor %}
             {{ ns.cards }}
-      - type: custom:bubble-card
-        card_type: separator
-        name: Movies
-        visibility:
-          - condition: template
-            value_template: "{{ (state_attr('sensor.tmdb_search_results', 'movies') or []) | count > 0 }}"
-          - condition: state
-            entity: input_select.tmdb_results_filter
-            state_not: Shows
-        icon: mdi:movie
       - type: custom:auto-entities
         visibility:
           - condition: template
             value_template: "{{ (state_attr('sensor.tmdb_search_results', 'movies') or []) | count > 0 }}"
           - condition: state
             entity: input_select.tmdb_results_filter
-            state_not: Shows
+            state:
+              - Movies
+              - All
         card:
           type: grid
           columns: 1
