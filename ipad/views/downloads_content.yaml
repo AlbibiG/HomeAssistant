@@ -86,6 +86,62 @@ filter:
       {% set eta = t.eta | default('', true) %}
       {% set detail = pct ~ '% · ' ~ status_text ~ ((' · file ' ~ t.file) if t.file | default('') else '') ~ ((' · ' ~ eta ~ ' left') if eta and status == 'downloading' else '') %}
       {% set bar_color = 'rgba(255,255,255,0.35)' if stalled else 'var(--accent-color, #FFA500)' %}
+      {# Sizes: downloaded / total for the torrent #}
+      {% set size_text = '' %}
+      {% if t.size | default(0) > 0 %}
+        {% set size_text = (format_bytes(t.downloaded) | trim) ~ ' of ' ~ (format_bytes(t.size) | trim) ~ ' downloaded' %}
+      {% elif t.downloaded | default(0) > 0 %}
+        {% set size_text = (format_bytes(t.downloaded) | trim) ~ ' downloaded' %}
+      {% endif %}
+      {% set small = '<div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 8px;">' %}
+      {% set bar_start = '<div style="margin-top: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden;"><div style="height: 100%; width: ' %}
+      {% set bar_end = '%; background: ' ~ bar_color ~ ';"></div></div>' %}
+      {# One video: one bar. Packs (a season, a whole series): a big parent bar for the
+         entire pack, by size (downloaded / total bytes); indented below it, a thin
+         child bar for every file (waiting, downloading or finished). Tapping the pack
+         collapses / expands the files; each browser remembers it (localStorage). #}
+      {% set bars = namespace(html='', files='') %}
+      {% set pack_files = t.files | default([], true) %}
+      {% set count = (t.file | default('', true)).split('/') | map('int', 0) | list %}
+      {% if pack_files | selectattr('video') | list | count > 1 or (not pack_files and count | count == 2 and count[1] > 1) %}
+        {% set child_start = '<div style="margin-top: 4px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.12); overflow: hidden;"><div style="height: 100%; opacity: 0.65; width: ' %}
+        {% for f in pack_files %}
+          {# Both numbers in the file's own unit: 0.4 of 1.0 GB #}
+          {% if f.state == 'done' %}
+            {% set file_pct = 100 %}
+            {% set file_text = '100%' ~ ((' · ' ~ (format_bytes(f.size) | trim)) if f.size > 0 else '') %}
+          {% elif f.state == 'active' and f.size > 0 %}
+            {% set file_pct = [f.downloaded / f.size * 100, 100] | min | round(1) %}
+            {% set file_text = file_pct ~ '% · ' ~ (((f.downloaded / 1000000000) | round(1)) ~ ' of ' ~ ((f.size / 1000000000) | round(1)) ~ ' GB' if f.size >= 1000000000
+               else ((f.downloaded / 1000000) | round(0) | int) ~ ' of ' ~ ((f.size / 1000000) | round(0) | int) ~ ' MB') %}
+          {% else %}
+            {% set file_pct = 0 %}
+            {% set file_text = 'Error' if f.state == 'error' else 'Waiting' %}
+          {% endif %}
+          {% set bars.files = bars.files ~ '<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 12px; margin-top: 8px; color: ' ~ ('white' if f.state == 'active' else 'var(--secondary-text-color)') ~ ';"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' ~ (f.name | default('File', true) | e) ~ '</span><span style="flex: none;">' ~ file_text ~ '</span></div>' ~ child_start ~ file_pct ~ bar_end %}
+        {% endfor %}
+        {% if not bars.files %}
+          {# No file list (rdt.sh couldn't read it): RDT's own percentage #}
+          {% set bars.files = small ~ 'Current files: ' ~ pct ~ '%</div>' ~ child_start ~ pct ~ bar_end %}
+        {% endif %}
+        {# RDT only gives a file number while it downloads; otherwise count the finished ones #}
+        {% set file_number = count[0] if count | count == 2 else pack_files | selectattr('state', 'eq', 'done') | list | count %}
+        {% set file_total = count[1] if count | count == 2 and count[1] > 0 else pack_files | count %}
+        {# The pack and each file show their own percentage: leave it out up here #}
+        {% set detail = status_text ~ ' · file ' ~ file_number ~ '/' ~ file_total ~ ((' · ' ~ eta ~ ' left') if eta and status == 'downloading' else '') %}
+        {# By size, rounded down so 100% means finished. By file count only while the total size is unknown #}
+        {% set pack_done, pack_total = (t.downloaded | default(0), t.size) if t.size | default(0) > 0 else (file_number, file_total) %}
+        {% set pack_pct = [pack_done * 1000 // pack_total, 1000] | min / 10 %}
+        {# The stop() calls keep taps here from the card, which would cancel them #}
+        {% set stop = 'event.stopPropagation()' %}
+        {% set bars.html = '<style>.pack summary { list-style: none; cursor: pointer; } .pack summary::-webkit-details-marker { display: none; } .pack ha-icon { transition: transform 0.2s; } .pack[open] ha-icon { transform: rotate(180deg); }</style>'
+          ~ '<details class="pack" style="pointer-events: auto;" ontoggle="localStorage.setItem(\'rdt-pack-' ~ t.hash ~ '\', this.open ? \'open\' : \'closed\')" ontouchstart="' ~ stop ~ '" ontouchend="' ~ stop ~ '" onmousedown="' ~ stop ~ '" onclick="' ~ stop ~ '" onkeydown="' ~ stop ~ '">'
+          ~ '<summary><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 10px; color: white;"><span style="font-size: 15px; font-weight: 700;">Entire pack: ' ~ pack_pct ~ '%</span><ha-icon icon="mdi:chevron-down" style="--mdc-icon-size: 20px;"></ha-icon><span style="font-size: 12px; margin-left: auto;">' ~ size_text ~ '</span></div>'
+          ~ '<div style="margin-top: 6px; height: 12px; border-radius: 6px; background: rgba(255,255,255,0.12); overflow: hidden;"><div style="height: 100%; width: ' ~ pack_pct ~ bar_end ~ '</summary>'
+          ~ '<div style="margin: 10px 0 0 6px; padding: 0 0 2px 12px; border-left: 2px solid rgba(255,255,255,0.18);">' ~ bars.files ~ '</div></details>' %}
+      {% else %}
+        {% set bars.html = bar_start ~ pct ~ bar_end ~ (small ~ size_text ~ '</div>' if size_text else '') %}
+      {% endif %}
       {# Round icon buttons: pause/resume, and cancel (needs RDT's torrent id) #}
       {% set button_styles = {
         'card': [{'width': '40px'}, {'height': '40px'}, {'padding': '0'}, {'border-radius': '50%'},
@@ -139,10 +195,11 @@ filter:
         'show_name': false,
         'tap_action': {'action': 'none'},
         'variables': {
-          'info': '<div style="font-size: 14px; font-weight: 600; color: white; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;">' ~ (t.name | e) ~ '</div><div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 4px;">' ~ detail ~ '</div><div style="margin-top: 8px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden;"><div style="height: 100%; width: ' ~ pct ~ '%; background: ' ~ bar_color ~ ';"></div></div>'
+          'info': '<div style="font-size: 14px; font-weight: 600; color: white; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;">' ~ (t.name | e) ~ '</div><div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 4px;">' ~ detail ~ '</div>' ~ bars.html,
+          'hash': t.hash
         },
         'custom_fields': {
-          'info': '[[[ return variables.info; ]]]',
+          'info': "[[[ return variables.info.replace('<details', localStorage.getItem('rdt-pack-' + variables.hash) === 'closed' ? '<details' : '<details open'); ]]]",
           'pause': {'card': pause_button},
           'cancel': {'card': cancel_button} if t.id else ''
         },
