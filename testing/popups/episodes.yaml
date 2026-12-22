@@ -3,8 +3,10 @@ card_type: pop-up
 hash: '#episodes_popup'
 name: "Episodes"
 popup_style: classic
-icon: mdi:information-outline
+icon: mdi:format-list-bulleted
 bg_blur: true
+bg_color: '#141b24'
+bg_opacity: 92
 # Return to the seasons popup on close. Bubble Card skips this when another popup is opening.
 close_action:
   action: navigate

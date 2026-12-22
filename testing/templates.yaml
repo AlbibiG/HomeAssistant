@@ -398,6 +398,266 @@ popup_action_primary:
     name:
       - color: '#111111'
 
+# ───────────── Media pop-ups (popups/media_details, seasons_list, season_details,
+# episodes_list, episode_details) ─────────────
+# Same look as the Search / Lists tabs: glass cards, chips, coloured ratings,
+# orange progress, green check when watched.
+
+# Opens another page of the media pop-ups. variables.helper / value: an
+# input_text to set first (the season or episode tapped). page: seasons,
+# episodes or episode. panel: true (iPad) switches the landscape side panel
+# (details_panel.yaml) instead of opening the pop-up.
+media_goto:
+  variables:
+    helper: ''
+    value: ''
+    page: ''
+    panel: false
+  tap_action:
+    action: javascript
+    javascript: |
+      [[[
+        if (variables.helper) {
+          hass.callService('input_text', 'set_value', {entity_id: variables.helper, value: String(variables.value)});
+        }
+        if (variables.panel && window.matchMedia('(orientation: landscape)').matches) {
+          hass.callService('input_select', 'select_option', {entity_id: 'input_select.ipad_details_view', option: variables.page});
+        } else {
+          window.location.hash = `#${variables.page}_popup`;
+        }
+      ]]]
+
+# Top card of a media pop-up. image; wide: true for an episode's 16:9 still
+# (fills the top of the card), false for a poster (left of the text, and blurred
+# behind the card). title, subtitle, rating (0 = none), chips: [{icon, text,
+# tone}] (tone: good, warn, accent or none), pct + progress_text: the progress
+# bar (no text = no bar), watched: green check on the image, overview.
+media_hero:
+  show_name: false
+  show_icon: false
+  show_state: false
+  tap_action:
+    action: none
+  variables:
+    image: ''
+    wide: false
+    title: ''
+    subtitle: ''
+    rating: 0
+    chips: []
+    pct: 0
+    progress_text: ''
+    watched: false
+    overview: ''
+  custom_fields:
+    hero: |
+      [[[
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+          ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        const v = variables;
+        const src = String(v.image || '');
+        const size = (w) => esc(src.replace('/t/p/w500/', `/t/p/${w}/`));
+        const TONES = {good: ['#4ade80', 'rgba(74,222,128,0.12)'], warn: ['#fbbf24', 'rgba(251,191,36,0.12)'],
+                       accent: ['var(--accent-color, #FFA500)', 'color-mix(in srgb, var(--accent-color, #FFA500) 15%, transparent)']};
+        const chip = (icon, text, tone) => {
+          const [color, bg] = TONES[tone] || ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.10)'];
+          return `<span style="display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; border-radius:999px; background:${bg}; font-size:13px; font-weight:600; color:${color}; white-space:nowrap;">${icon ? `<ha-icon icon="${esc(icon)}" style="--mdc-icon-size:15px;"></ha-icon>` : ''}${esc(text)}</span>`;
+        };
+        const r = Number(v.rating) || 0;
+        const chips = (r > 0 ? chip('mdi:star', r.toFixed(1), r >= 7 ? 'good' : r >= 5.5 ? 'warn' : '') : '')
+          + (v.chips || []).map((c) => chip(c.icon, c.text, c.tone)).join('');
+        const pct = Math.min(Math.max(Number(v.pct) || 0, 0), 100);
+        const check = v.watched
+          ? `<span style="position:absolute; right:8px; bottom:8px; z-index:2; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:var(--success-color, #4caf50); color:white; font-size:17px; font-weight:700; box-shadow:0 2px 6px rgba(0,0,0,0.5);">✓</span>` : '';
+        const progress = v.progress_text
+          ? `<div style="margin-top:14px;">
+               <div style="display:flex; justify-content:space-between; gap:12px; font-size:13px; font-weight:600; color:rgba(255,255,255,0.75);"><span>${esc(v.progress_text)}</span><span>${Math.round(pct)}%</span></div>
+               <div style="margin-top:6px; height:6px; border-radius:3px; background:rgba(255,255,255,0.15); overflow:hidden;"><div style="height:100%; width:${pct}%; border-radius:3px; background:${pct >= 100 ? 'var(--success-color, #4caf50)' : 'var(--accent-color, #FFA500)'};"></div></div>
+             </div>` : '';
+        const text = `<div style="font-size:21px; font-weight:700; line-height:1.2; color:white; overflow-wrap:anywhere;">${esc(v.title)}</div>
+          ${v.subtitle ? `<div style="margin-top:4px; font-size:14px; color:rgba(255,255,255,0.65);">${esc(v.subtitle)}</div>` : ''}
+          ${chips ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">${chips}</div>` : ''}`;
+        const overview = v.overview
+          ? `<div style="margin-top:14px; font-size:15px; line-height:1.45; color:rgba(255,255,255,0.85); overflow-wrap:anywhere;">${esc(v.overview)}</div>` : '';
+        const blank = `<div style="width:100%; height:100%; display:grid; place-items:center;"><ha-icon icon="mdi:movie-open-outline" style="--mdc-icon-size:32px; color:rgba(255,255,255,0.35);"></ha-icon></div>`;
+        const img = (w) => src ? `<img src="${size(w)}" alt="" style="display:block; width:100%; height:100%; object-fit:cover;">` : blank;
+        if (v.wide) {
+          return `<div style="text-align:left; white-space:normal;">
+                    <div style="position:relative; width:100%; aspect-ratio:16 / 9; background:rgba(255,255,255,0.06);">${img('w780')}${check}</div>
+                    <div style="padding:16px;">${text}${progress}${overview}</div>
+                  </div>`;
+        }
+        const backdrop = src
+          ? `<img src="${size('w185')}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(28px) saturate(140%); transform:scale(1.3);">
+             <div style="position:absolute; inset:0; background:rgba(15,20,26,0.72);"></div>` : '';
+        return `<div style="position:relative; overflow:hidden; text-align:left; white-space:normal;">${backdrop}
+                  <div style="position:relative; padding:16px;">
+                    <div style="display:flex; gap:16px; align-items:flex-start;">
+                      <div style="flex:none; position:relative; width:112px; height:168px; border-radius:12px; overflow:hidden; background:rgba(255,255,255,0.06); box-shadow:0 4px 14px rgba(0,0,0,0.45);">${img('w342')}${check}</div>
+                      <div style="flex:1 1 auto; min-width:0;">${text}</div>
+                    </div>
+                    ${progress}${overview}
+                  </div>
+                </div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 0px
+      - border-radius: 20px
+      - overflow: hidden
+      - background: rgba(255, 255, 255, 0.05)
+      - border: 1px solid rgba(255, 255, 255, 0.12)
+      - box-shadow: none
+      - cursor: default
+    grid:
+      - grid-template-areas: '"hero"'
+      - grid-template-columns: minmax(0, 1fr)
+    custom_fields:
+      hero:
+        - width: 100%
+
+# One season or episode in a list; opens it (media_goto's variables). image;
+# wide: true for an episode's 16:9 still, false for a season poster. title,
+# subtitle, rating, chips: [{icon, text, tone}], watched: green check,
+# pct: orange bar along the bottom of the image while part-way.
+media_row:
+  template: media_goto
+  show_name: false
+  show_icon: false
+  show_state: false
+  variables:
+    image: ''
+    wide: false
+    title: ''
+    subtitle: ''
+    rating: 0
+    chips: []
+    watched: false
+    pct: 0
+  custom_fields:
+    row: |
+      [[[
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+          ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        const v = variables;
+        const src = esc(String(v.image || '').replace('/t/p/w500/', v.wide ? '/t/p/w300/' : '/t/p/w185/'));
+        const TONES = {good: ['#4ade80', 'rgba(74,222,128,0.12)'], warn: ['#fbbf24', 'rgba(251,191,36,0.12)']};
+        const chip = (icon, text, tone) => {
+          const [color, bg] = TONES[tone] || ['rgba(255,255,255,0.75)', 'rgba(255,255,255,0.08)'];
+          return `<span style="display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 9px; border-radius:999px; background:${bg}; font-size:12px; font-weight:600; color:${color}; white-space:nowrap;"><ha-icon icon="${esc(icon)}" style="--mdc-icon-size:14px;"></ha-icon>${esc(text)}</span>`;
+        };
+        const r = Number(v.rating) || 0;
+        const chips = (v.chips || []).map((c) => chip(c.icon, c.text, c.tone)).join('')
+          + (r > 0 ? chip('mdi:star', r.toFixed(1), r >= 7 ? 'good' : r >= 5.5 ? 'warn' : '') : '');
+        const pct = Math.min(Math.max(Number(v.pct) || 0, 0), 100);
+        const check = v.watched
+          ? `<span style="position:absolute; right:4px; bottom:4px; z-index:2; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:var(--success-color, #4caf50); color:white; font-size:14px; font-weight:700; box-shadow:0 2px 6px rgba(0,0,0,0.5);">✓</span>` : '';
+        const bar = !v.watched && pct > 0
+          ? `<div style="position:absolute; left:0; right:0; bottom:0; z-index:2; height:5px; background:rgba(255,255,255,0.3);"><div style="height:100%; width:${pct}%; background:var(--accent-color, #FFA500);"></div></div>` : '';
+        const img = src
+          ? `<img src="${src}" loading="lazy" alt="" style="display:block; width:100%; height:100%; object-fit:cover;">`
+          : `<ha-icon icon="mdi:television-classic" style="--mdc-icon-size:26px; color:rgba(255,255,255,0.35);"></ha-icon>`;
+        return `<div style="display:flex; align-items:center; gap:14px; text-align:left; white-space:normal;">
+                  <div style="flex:none; position:relative; width:${v.wide ? 120 : 64}px; height:${v.wide ? 68 : 96}px; border-radius:12px; overflow:hidden; background:rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.35);">${img}${check}${bar}</div>
+                  <div style="flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px;">
+                    <div style="font-size:16px; font-weight:700; line-height:1.25; color:white; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word;">${esc(v.title)}</div>
+                    ${v.subtitle ? `<div style="font-size:13px; color:rgba(255,255,255,0.6); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(v.subtitle)}</div>` : ''}
+                    ${chips ? `<div style="display:flex; flex-wrap:wrap; gap:6px;">${chips}</div>` : ''}
+                  </div>
+                  <ha-icon icon="mdi:chevron-right" style="flex:none; --mdc-icon-size:20px; color:rgba(255,255,255,0.3);"></ha-icon>
+                </div>`;
+      ]]]
+  styles:
+    card:
+      - padding: 10px 12px
+      - border-radius: 16px
+      - background: rgba(255, 255, 255, 0.05)
+      - border: 1px solid rgba(255, 255, 255, 0.08)
+      - box-shadow: none
+      - cursor: pointer
+    grid:
+      - grid-template-areas: '"row"'
+      - grid-template-columns: minmax(0, 1fr)
+    custom_fields:
+      row:
+        - width: 100%
+
+# Main action of a media pop-up (Send to Kodi, Seasons & Episodes): full width,
+# accent colour, centered.
+media_primary:
+  template: popup_action_primary
+  styles:
+    card:
+      - border-radius: 14px
+    grid:
+      - grid-template-columns: 24px auto
+      - justify-content: center
+      - column-gap: 8px
+    icon:
+      - width: 24px
+    name:
+      - font-size: 16px
+      - font-weight: 700
+
+# Other actions, side by side: icon above a short label. variables.tone:
+# danger (red, removes something), good (green) or none (white).
+media_tile:
+  show_state: false
+  show_label: false
+  variables:
+    tone: ''
+  styles:
+    card:
+      - height: 76px
+      - padding: 8px 4px
+      - border-radius: 14px
+      - background: rgba(255, 255, 255, 0.06)
+      - border: 1px solid rgba(255, 255, 255, 0.12)
+      - box-shadow: none
+    grid:
+      - grid-template-areas: '"i" "n"'
+      - grid-template-columns: minmax(0, 1fr)
+      - grid-template-rows: 26px auto
+      - row-gap: 5px
+      - align-content: center
+    icon:
+      - width: 24px
+      - color: >-
+          [[[ return {danger: '#ff6b6b', good: '#4ade80'}[variables.tone] || 'white'; ]]]
+    name:
+      - font-size: 12px
+      - font-weight: 600
+      - line-height: 1.15
+      - white-space: normal
+      - text-align: center
+      - color: >-
+          [[[ return variables.tone === 'danger' ? '#ff6b6b' : 'white'; ]]]
+
+# Heading inside a media pop-up (Personal Lists).
+media_heading:
+  show_state: false
+  tap_action:
+    action: none
+  styles:
+    card:
+      - height: 44px
+      - padding: 0px 4px
+      - background: none
+      - border: none
+      - box-shadow: none
+    grid:
+      - grid-template-areas: '"i n"'
+      - grid-template-columns: 22px minmax(0, 1fr)
+      - column-gap: 8px
+    icon:
+      - width: 20px
+      - color: 'var(--accent-color, #FFA500)'
+    name:
+      - justify-self: start
+      - font-size: 17px
+      - font-weight: 700
+      - color: white
+
 # Genres / For You on the Search tab. Highlighted (accent colour) while the
 # results are from it (sensor.tmdb_search_results' source matches
 # variables.source); its icon spins while those results load.

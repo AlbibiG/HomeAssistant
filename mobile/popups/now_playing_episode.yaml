@@ -5,8 +5,10 @@ card_type: pop-up
 hash: '#np_episode_popup'
 name: "Episode"
 popup_style: classic
-icon: mdi:information-outline
+icon: mdi:play-box-outline
 bg_blur: true
+bg_color: '#141b24'
+bg_opacity: 92
 cards:
   - !include episode_details.yaml
   - type: custom:button-card

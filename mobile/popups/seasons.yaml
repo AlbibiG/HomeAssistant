@@ -3,7 +3,9 @@ card_type: pop-up
 hash: '#seasons_popup'
 name: "Seasons"
 popup_style: classic
-icon: mdi:information-outline
+icon: mdi:television-classic
 bg_blur: true
+bg_color: '#141b24'
+bg_opacity: 92
 cards:
   - !include seasons_list.yaml

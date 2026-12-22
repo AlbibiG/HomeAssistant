@@ -1,4 +1,5 @@
-# Selected-season details and Download Season, shown above the episodes
+# Selected-season details and Download Season (Remove Season once every episode
+# is downloaded), shown above the episodes
 # (episodes_list.yaml).
 type: custom:auto-entities
 card:
@@ -6,6 +7,7 @@ card:
 card_param: cards
 filter:
   template: >
+    {% from 'bytes.jinja' import format_bytes %}
     {% set show_id = states('input_text.selected_tmdb_result').split(',')[0] | string %}
     {% set season = states('input_text.tmdb_selected_season') | string %}
     {% set row = state_attr('sensor.tmdb_seasons', 'seasons') | default([], true)
@@ -14,52 +16,70 @@ filter:
       {{ [{'type': 'markdown', 'content': 'Season not found.'}] }}
     {% else %}
       {% set year = row.release_date[:4] if row.release_date and row.release_date != '1900-01-01' else '' %}
-      {% set facts = [year, row.episode_count | string ~ ' episodes', ('★ ' ~ (row.vote_average | round(1))) if row.vote_average else ''] | select | join(' · ') %}
+      {# Every episode has a file in Sonarr: Remove Season (script.remove_season), else Download Season #}
+      {% set library_entry = (state_attr('sensor.media_downloads', 'library') or []) | selectattr('type', 'eq', 'tv')
+           | selectattr('media_id', 'eq', show_id) | first | default({}) %}
+      {% set full = library_entry.get('full_seasons', []) | selectattr('season', 'eq', season) | first | default(none) %}
+      {% if full is not none %}
+        {% set action_card = {
+          'type': 'custom:button-card',
+          'template': 'media_primary',
+          'styles': {'card': [{'background': 'rgba(255, 82, 82, 0.15)'}, {'border': '1px solid rgba(255, 82, 82, 0.3)'}], 'icon': [{'color': '#ff6b6b'}], 'name': [{'color': '#ff6b6b'}]},
+          'name': 'Remove ' ~ row.season_name,
+          'icon': 'mdi:delete',
+          'tap_action': {
+            'action': 'call-service',
+            'service': 'script.remove_season',
+            'service_data': {
+              'media_id': show_id,
+              'season': season | int(0),
+              'title': row.season_name
+            },
+            'confirmation': {
+              'text': 'Remove ' ~ row.season_name ~ ' and delete its ' ~ full.episodes ~ ' episodes (' ~ format_bytes(full.size) ~ ')? If nothing else of the show is downloaded or wanted, the show is removed from Sonarr too.'
+            }
+          }
+        } %}
+      {% else %}
+        {% set action_card = {
+          'type': 'custom:button-card',
+          'template': 'media_primary',
+          'name': 'Download ' ~ row.season_name,
+          'icon': 'mdi:download',
+          'tap_action': {
+            'action': 'call-service',
+            'service': 'script.request_show_part',
+            'service_data': {
+              'media_id': show_id,
+              'season': season | int(0)
+            },
+            'confirmation': {
+              'text': 'Send ' ~ row.season_name ~ ' to Sonarr?'
+            }
+          }
+        } %}
+      {% endif %}
+      {# Watched episodes of this season, out of those aired #}
+      {% set watched = namespace(count=0) %}
+      {% for watched_row in state_attr('sensor.kodi_watched_show', 'watched') | default([], true) %}
+        {% if watched_row.season is defined and watched_row.season | string == season %}
+          {% set watched.count = watched.count + 1 %}
+        {% endif %}
+      {% endfor %}
+      {% set total = row.aired_episode_count | default(row.episode_count) | default(0, true) | int %}
       {{ [{
         'type': 'custom:button-card',
-        'show_icon': false,
-        'show_name': false,
-        'tap_action': {'action': 'none'},
+        'template': 'media_hero',
         'variables': {
-          'poster': row.poster | default('', true),
-          'info': '<h2 style="margin: 0 0 6px 0;">' ~ row.season_name ~ '</h2><p style="margin: 0 0 8px 0; color: var(--secondary-text-color);">' ~ facts ~ '</p><p style="margin: 0; line-height: 1.4;">' ~ (row.description | default('', true)) ~ '</p>'
-        },
-        'custom_fields': {
-          'poster': "[[[ return variables.poster ? `<img src='${variables.poster}' style='width: 100%; border-radius: 12px; display: block;'>` : ''; ]]]",
-          'info': '[[[ return variables.info; ]]]'
-        },
-        'styles': {
-          'card': [
-            {'background': 'transparent'},
-            {'border': 'none'},
-            {'box-shadow': 'none'},
-            {'padding': '0'}
-          ],
-          'grid': [
-            {'grid-template-areas': '"poster info"'},
-            {'grid-template-columns': '110px minmax(0, 1fr)'},
-            {'column-gap': '14px'},
-            {'align-items': 'start'}
-          ],
-          'custom_fields': {
-            'info': [{'min-width': '0'}, {'text-align': 'left'}, {'white-space': 'normal'}, {'overflow-wrap': 'anywhere'}]
-          }
+          'image': row.poster | default('', true),
+          'title': row.season_name,
+          'subtitle': [year, row.episode_count | string ~ ' episodes'] | select | join(' · '),
+          'rating': row.vote_average | default(0, true) | float(0),
+          'chips': [{'icon': 'mdi:harddisk', 'text': format_bytes(full.size) | trim, 'tone': 'good'}] if full is not none else [],
+          'pct': [watched.count / total * 100, 100] | min | round(0) | int if total > 0 else 0,
+          'progress_text': [watched.count, total] | min ~ ' of ' ~ total ~ ' episodes watched' if total > 0 else '',
+          'watched': total > 0 and watched.count >= total,
+          'overview': row.description | default('', true)
         }
-      }, {
-        'type': 'custom:button-card',
-        'template': 'popup_action_primary',
-        'name': 'Download ' ~ row.season_name,
-        'icon': 'mdi:download',
-        'tap_action': {
-          'action': 'call-service',
-          'service': 'script.request_show_part',
-          'service_data': {
-            'media_id': show_id,
-            'season': season | int(0)
-          },
-          'confirmation': {
-            'text': 'Send ' ~ row.season_name ~ ' to Sonarr?'
-          }
-        }
-      }] }}
+      }, action_card] }}
     {% endif %}

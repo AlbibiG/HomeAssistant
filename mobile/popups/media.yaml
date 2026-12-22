@@ -3,7 +3,9 @@ card_type: pop-up
 hash: '#media_popup'
 name: "Media Details"
 popup_style: classic
-icon: mdi:information-outline
+icon: mdi:movie-open-outline
 bg_blur: true
+bg_color: '#141b24'
+bg_opacity: 92
 cards:
   - !include media_details.yaml

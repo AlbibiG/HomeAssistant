@@ -2,7 +2,8 @@
 # and cancel buttons -> script.rdt_torrent_action), then downloaded movies (Radarr)
 # and shows (Sonarr) as poster grids. Data: sensor.media_downloads
 # (template sensor in configuration.yaml, refreshed every 30 s).
-# Same card in portrait and landscape: the poster grids fill the width.
+# The poster grids fill the width. A poster opens its details: in the side panel
+# in landscape, in a pop-up in portrait.
 type: custom:auto-entities
 show_empty: true
 card:
@@ -265,7 +266,7 @@ filter:
             'tap_code': "[[[
               hass.callService('input_text', 'set_value', { entity_id: 'input_text.selected_tmdb_result', value: '" ~ m.media_id ~ ",movie' });
               hass.callService('input_select', 'select_option', { entity_id: 'input_select.ipad_details_view', option: 'media' });
-              window.location.hash = '#media_popup';
+              if (!window.matchMedia('(orientation: landscape)').matches) window.location.hash = '#media_popup';
             ]]]"
           },
           'styles': tile_styles
@@ -302,7 +303,7 @@ filter:
             'tap_code': "[[[
               hass.callService('input_text', 'set_value', { entity_id: 'input_text.selected_tmdb_result', value: '" ~ s.media_id ~ ",tv,downloaded,' + Date.now() });
               hass.callService('input_select', 'select_option', { entity_id: 'input_select.ipad_details_view', option: 'media' });
-              window.location.hash = '#media_popup';
+              if (!window.matchMedia('(orientation: landscape)').matches) window.location.hash = '#media_popup';
             ]]]"
           } if s.media_id | default(0) | int(0) > 0 else {'action': 'none'},
           'variables': {

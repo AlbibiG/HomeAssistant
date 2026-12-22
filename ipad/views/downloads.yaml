@@ -1,25 +1,35 @@
 title: Downloads
 path: downloads
-# iPad layout (layout-card grid). Portrait: one centered column, max 900px.
-# Landscape: full width; the poster grids add columns to fill it.
+# iPad layout (layout-card grid), as on Lists / Search. Portrait: one centered
+# column, max 900px; a poster opens its details in a pop-up. Landscape: the
+# downloads on the left, the selected item's details in the side panel on the
+# right (details_panel.yaml). Nav bar and pop-ups have no area: they overlay
+# the page.
 type: custom:grid-layout
 layout:
   padding: 8px 12px 0px 12px
-  grid-gap: 0px
+  grid-gap: 0px 16px
   place-content: start center
   grid-template-columns: minmax(0, 900px)
+  grid-template-areas: |
+    "left"
+    "right"
   mediaquery:
     "(orientation: landscape)":
-      grid-template-columns: minmax(0, 1fr)
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr)
+      grid-template-areas: |
+        "left right"
 cards:
   - !include ../media_navbar.yaml
-  # Tapping a movie poster opens its details. Seasons/episodes pop-ups are
-  # here so "View Seasons & Episodes" in the details works too.
+  # Portrait: tapping a poster opens its details, and from there its seasons,
+  # episodes and episode.
   - !include ../popups/media.yaml
   - !include ../popups/seasons.yaml
   - !include ../popups/episodes.yaml
   - !include ../popups/episode.yaml
   - type: vertical-stack
+    view_layout:
+      grid-area: left
     cards:
     - type: custom:button-card
       name: Downloads
@@ -41,3 +51,5 @@ cards:
       styles:
         card:
           - height: 100px
+  # Landscape only: selected item details on the right (replaces the pop-up)
+  - !include ../popups/details_panel.yaml

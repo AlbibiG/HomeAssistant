@@ -3,8 +3,10 @@ card_type: pop-up
 hash: '#episode_popup'
 name: "Episode"
 popup_style: classic
-icon: mdi:information-outline
+icon: mdi:play-box-outline
 bg_blur: true
+bg_color: '#141b24'
+bg_opacity: 92
 # iPad portrait is above Bubble Card's 768px desktop breakpoint; fill the width
 width_desktop: 92%
 close_action:
