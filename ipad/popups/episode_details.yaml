@@ -157,10 +157,30 @@ filter:
       }
     } %}
 
-    {# Send to Kodi full width, then Mark as Watched + Add to Queue side by side #}
+    {# Download only this episode (Sonarr) via script.request_show_part #}
+    {% set download_card = {
+      'type': 'custom:button-card',
+      'template': 'popup_action',
+      'name': 'Download Episode',
+      'icon': 'mdi:download',
+      'tap_action': {
+        'action': 'call-service',
+        'service': 'script.request_show_part',
+        'service_data': {
+          'media_id': show_id,
+          'season': season | int(0),
+          'episode': episode | int(0)
+        },
+        'confirmation': {
+          'text': 'Send S' ~ season ~ 'E' ~ episode ~ ' "' ~ episode_name ~ '" to Sonarr?'
+        }
+      }
+    } %}
+
+    {# Send to Kodi full width, then Mark as Watched + Add to Queue side by side, then Download Episode #}
     {{ [detail_card, play_card, {
       'type': 'grid',
       'columns': 2,
       'square': false,
       'cards': [watch_toggle_card, queue_card]
-    }] }}
+    }, download_card] }}

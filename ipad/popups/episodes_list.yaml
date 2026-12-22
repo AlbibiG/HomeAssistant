@@ -2,6 +2,8 @@
 # (portrait) and the Lists/Search side panel (landscape).
 type: vertical-stack
 cards:
+  # Season poster, description and Download Season button
+  - !include season_details.yaml
   - type: markdown
     card_mod:
       style: |

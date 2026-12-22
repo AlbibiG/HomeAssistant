@@ -1,6 +1,8 @@
 # Episode list for the selected season, used by the #episodes_popup pop-up.
 type: vertical-stack
 cards:
+  # Season poster, description and Download Season button
+  - !include season_details.yaml
   - type: markdown
     card_mod:
       style: |
