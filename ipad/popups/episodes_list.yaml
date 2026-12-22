@@ -25,7 +25,9 @@ cards:
         {% set watched_rows = state_attr('sensor.kodi_watched_show', 'watched') | default([], true) %}
         {% set selected_season = states('input_text.tmdb_selected_season') | string %}
         
-        {% for row in episodes %}
+        {# Opened from the Downloads view: only downloaded episodes #}
+        {% set downloaded = state_attr('sensor.tmdb_seasons', 'downloaded') if states('input_text.selected_tmdb_result').split(',')[2:3] == ['downloaded'] else none %}
+        {% for row in episodes if downloaded is not mapping or row.episode | string in downloaded.get(selected_season, []) %}
         {% set details = row.release_date[:4] if row.release_date and row.release_date != '1900-01-01' else 'TMDB' %}
         {% set rating = '★ ' ~ (row.vote_average | round(1)) if row.vote_average and row.vote_average > 0 else '' %}
         {% set watched_episode = namespace(value=false) %}

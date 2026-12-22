@@ -81,7 +81,7 @@ filter:
       {% set paused = t.paused | default(false) %}
       {% set stalled = status in ['stalledDL', 'error', 'paused'] %}
       {% set status_text = {
-        'downloading': 'Downloading', 'stalledDL': 'Stalled', 'error': 'Error', 'paused': 'Paused'
+        'downloading': 'Downloading', 'queued': 'Queued', 'stalledDL': 'Stalled', 'error': 'Error', 'paused': 'Paused'
       }.get(status, status) %}
       {% set eta = t.eta | default('', true) %}
       {% set detail = pct ~ '% · ' ~ status_text ~ ((' · file ' ~ t.file) if t.file | default('') else '') ~ ((' · ' ~ eta ~ ' left') if eta and status == 'downloading' else '') %}
@@ -299,13 +299,13 @@ filter:
           'tap_action': {
             'action': 'fire-dom-event',
             'tap_code': "[[[
-              hass.callService('input_text', 'set_value', { entity_id: 'input_text.selected_tmdb_result', value: '" ~ s.media_id ~ ",tv' });
+              hass.callService('input_text', 'set_value', { entity_id: 'input_text.selected_tmdb_result', value: '" ~ s.media_id ~ ",tv,downloaded,' + Date.now() });
               window.location.hash = '#media_popup';
             ]]]"
           } if s.media_id | default(0) | int(0) > 0 else {'action': 'none'},
           'variables': {
             'poster': '<div style="position: relative; width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,0.08);"><img src="' ~ s.poster ~ '" style="display: block; width: 100%; height: 100%; object-fit: cover;">' ~ badge ~ '</div>',
-            'title': '<div style="font-size: 13px; font-weight: 600; color: white; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;">' ~ (s.title | e) ~ '</div><div style="font-size: 12px; color: var(--secondary-text-color);">' ~ s.year ~ ' · ' ~ s.episodes ~ ' episodes' ~ ((' · ' ~ format_bytes(s.size)) if s.size | default(0) > 0 else '') ~ '</div>'
+            'title': '<div style="font-size: 13px; font-weight: 600; color: white; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;">' ~ (s.title | e) ~ '</div><div style="font-size: 12px; color: var(--secondary-text-color); line-height: 1.3; white-space: normal;">' ~ s.year ~ ' · ' ~ s.episodes ~ ' episodes' ~ ((' · ' ~ format_bytes(s.size)) if s.size | default(0) > 0 else '') ~ '</div>'
           },
           'custom_fields': {
             'poster': '[[[ return variables.poster; ]]]',

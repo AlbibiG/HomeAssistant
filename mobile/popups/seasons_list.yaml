@@ -21,7 +21,9 @@ cards:
         {% set ns = namespace(cards=[]) %}
         {% set watched_rows = state_attr('sensor.kodi_watched_show', 'watched') | default([], true) %}
         
-        {% for row in seasons %}
+        {# Opened from the Downloads view: only downloaded seasons #}
+        {% set downloaded = state_attr('sensor.tmdb_seasons', 'downloaded') if states('input_text.selected_tmdb_result').split(',')[2:3] == ['downloaded'] else none %}
+        {% for row in seasons if downloaded is not mapping or row.season | string in downloaded %}
         {% set details = row.release_date[:4] if row.release_date and row.release_date != '1900-01-01' else 'TMDB' %}
         {% set rating = '<div style="text-align: center; line-height: 1.1;"><div>★</div><div>' ~ (row.vote_average | round(1)) ~ '</div></div>' if row.vote_average and row.vote_average > 0 else '' %}
         {% set matching_watched = namespace(count=0) %}
