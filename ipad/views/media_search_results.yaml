@@ -188,6 +188,9 @@ cards:
                   if (card.shadowRoot?.activeElement !== input) list.style.display = 'none';
                 }, 400));
                 input.addEventListener('keydown', (e) => {
+                  // Keep keys from the card: it treats Space as a tap and cancels
+                  // it, so no space could be typed
+                  e.stopPropagation();
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     input.blur();
