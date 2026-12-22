@@ -37,6 +37,7 @@ cards:
   - !include ../popups/episode.yaml
   - !include ../popups/media.yaml
   - !include ../popups/episodes.yaml
+  - !include ../popups/seasons.yaml
 
   # Header: title and the Profile dropdown (tmdb_profile_select, the
   # dashboard-wide input_select.kodi_profile the lists below belong to).
