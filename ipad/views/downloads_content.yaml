@@ -60,6 +60,45 @@ filter:
       }] %}
     {% endif %}
 
+    {# --- Requested (wanted in Radarr / Sonarr, no file and not downloading yet), so
+       nobody requests it twice. Hidden while there is nothing to show. --- #}
+    {% set requested = state_attr('sensor.media_downloads', 'requested') or [] %}
+    {% set searching = state_attr('sensor.media_downloads', 'searching') or [] %}
+    {% if requested | count > 0 or searching | count > 0 %}
+      {% set ns.cards = ns.cards + [{
+        'type': 'custom:bubble-card',
+        'card_type': 'separator',
+        'name': 'Requested (' ~ requested | count ~ ')',
+        'icon': 'mdi:movie-search'
+      }] %}
+      {% if searching | count > 0 %}
+        {% set ns.cards = ns.cards + [dict(empty_card, variables={'text': muted ~ 'Searching now for ' ~ searching | join(' and ') ~ '…</div>'})] %}
+      {% endif %}
+      {% for r in requested %}
+        {% if r.type == 'movie' %}
+          {% set detail = 'Movie · ' ~ ('Requested, no download yet' if r.available else 'Requested, not released yet') %}
+        {% else %}
+          {% set detail = 'TV show · ' ~ ((r.missing ~ (' episode' if r.missing == 1 else ' episodes') ~ ' requested, no download yet') if r.available else 'Requested, not aired yet') %}
+        {% endif %}
+        {% set ns.cards = ns.cards + [{
+          'type': 'custom:button-card',
+          'show_icon': false,
+          'show_name': false,
+          'tap_action': {'action': 'none'},
+          'variables': {
+            'info': '<div style="font-size: 14px; font-weight: 600; color: white; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;">' ~ (r.title | e) ~ '</div><div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 4px; white-space: normal;">' ~ detail ~ '</div>'
+          },
+          'custom_fields': {'info': '[[[ return variables.info; ]]]'},
+          'styles': {
+            'card': [{'padding': '12px 16px'}, {'border-radius': '12px'}, {'background': 'rgba(255, 255, 255, 0.06)'},
+                     {'border': '1px solid rgba(255, 255, 255, 0.12)'}, {'box-shadow': 'none'}, {'margin-bottom': '8px'}],
+            'grid': [{'grid-template-areas': '"info"'}, {'grid-template-columns': 'minmax(0, 1fr)'}],
+            'custom_fields': {'info': [{'text-align': 'left'}, {'min-width': '0'}]}
+          }
+        }] %}
+      {% endfor %}
+    {% endif %}
+
     {# --- Downloading (RDT Client) --- #}
     {% set ns.cards = ns.cards + [{
       'type': 'custom:bubble-card',
@@ -218,6 +257,64 @@ filter:
         }
       }] %}
     {% endfor %}
+
+    {# --- Indexers (Prowlarr): which torrent sites work, and a button to test them
+       (script.test_indexers; a pass lifts a suspension). Data: sensor.media_indexers. --- #}
+    {% set indexers = state_attr('sensor.media_indexers', 'indexers') or [] %}
+    {% set testing = is_state('script.test_indexers', 'on') %}
+    {% set ns.cards = ns.cards + [{
+      'type': 'custom:bubble-card',
+      'card_type': 'separator',
+      'name': 'Indexers' ~ ((' (' ~ states('sensor.media_indexers') ~ ' of ' ~ state_attr('sensor.media_indexers', 'total') ~ ' working)') if indexers else ''),
+      'icon': 'mdi:radar'
+    }] %}
+    {% if indexers | count == 0 %}
+      {% set ns.cards = ns.cards + [dict(empty_card, variables={'text': muted ~ 'Prowlarr could not be reached.</div>'})] %}
+    {% else %}
+      {% set list_html = namespace(rows='') %}
+      {% for i in indexers %}
+        {% if i.status == 'working' %}
+          {% set dot, text = '#4caf50', 'Working' %}
+        {% elif i.status == 'suspended' %}
+          {% set dot, text = 'var(--error-color, #db4437)', 'Suspended until ' ~ (as_datetime(i.until) | as_local).strftime('%a %-I:%M %p') %}
+        {% else %}
+          {% set dot, text = 'rgba(255,255,255,0.35)', 'Turned off' %}
+        {% endif %}
+        {% set list_html.rows = list_html.rows ~ '<div style="display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px;"><span style="flex: none; width: 8px; height: 8px; border-radius: 50%; background: ' ~ dot ~ ';"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: white;">' ~ (i.name | e) ~ '</span><span style="flex: none; font-size: 12px; color: var(--secondary-text-color);">' ~ text ~ '</span></div>' %}
+      {% endfor %}
+      {% set ns.cards = ns.cards + [{
+        'type': 'custom:button-card',
+        'show_icon': false,
+        'show_name': false,
+        'tap_action': {'action': 'none'},
+        'variables': {'info': list_html.rows},
+        'custom_fields': {'info': '[[[ return variables.info; ]]]'},
+        'styles': {
+          'card': [{'padding': '8px 16px'}, {'border-radius': '12px'}, {'background': 'rgba(255, 255, 255, 0.06)'},
+                   {'border': '1px solid rgba(255, 255, 255, 0.12)'}, {'box-shadow': 'none'}, {'margin-bottom': '8px'}],
+          'grid': [{'grid-template-areas': '"info"'}, {'grid-template-columns': 'minmax(0, 1fr)'}],
+          'custom_fields': {'info': [{'text-align': 'left'}, {'min-width': '0'}]}
+        }
+      }] %}
+    {% endif %}
+    {% set ns.cards = ns.cards + [{
+      'type': 'custom:button-card',
+      'name': 'Testing… this takes a few minutes' if testing else 'Test indexers',
+      'icon': 'mdi:progress-clock' if testing else 'mdi:play-network',
+      'layout': 'icon_name',
+      'tap_action': {'action': 'none'} if testing else {
+        'action': 'perform-action',
+        'perform_action': 'script.turn_on',
+        'target': {'entity_id': 'script.test_indexers'}
+      },
+      'styles': {
+        'card': [{'padding': '10px 16px'}, {'border-radius': '12px'}, {'background': 'rgba(255, 255, 255, 0.10)'},
+                 {'border': 'none'}, {'box-shadow': 'none'}, {'margin-bottom': '12px'}, {'opacity': '0.6' if testing else '1'}],
+        'grid': [{'grid-template-columns': 'min-content auto'}, {'justify-content': 'center'}, {'column-gap': '8px'}],
+        'icon': [{'width': '20px'}, {'color': 'white'}],
+        'name': [{'font-size': '14px'}, {'font-weight': '600'}, {'color': 'white'}]
+      }
+    }] %}
 
     {# --- Poster tile (movies and shows) --- #}
     {# No card radius / clipping on tiles: the theme's rounded card corners cut off
